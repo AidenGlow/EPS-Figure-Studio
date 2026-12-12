@@ -55,6 +55,20 @@ namespace EpsReader
             ((TextBlock)dialog.FindName("Extensions")).Text = string.Join("   ", FigureFiles.All);
 
             var update = (TextBlock)dialog.FindName("UpdateInfo");
+            ((TextBlock)dialog.FindName("LegalSummary")).Text = "© 2026 AidenGlow · " +
+                Language.T("可按 AGPLv3 修改和再分发，不提供担保。", "You may modify and redistribute under AGPLv3. No warranty.");
+            ((Button)dialog.FindName("LicenseInfo")).Click += delegate {
+                try { ShowLicenses(dialog); }
+                catch (Exception ex) { update.Text = ex.Message; }
+            };
+            ((Button)dialog.FindName("OpenSource")).Click += delegate {
+                try { Launch("https://github.com/AidenGlow/EPS-Reader/tree/v" + Current.ToString(3)); }
+                catch (Exception ex) { update.Text = ex.Message; }
+            };
+            ((Button)dialog.FindName("RuntimeLink")).Click += delegate {
+                try { Launch("https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist"); }
+                catch (Exception ex) { update.Text = ex.Message; }
+            };
             var notes = (TextBox)dialog.FindName("Notes");
             var check = (Button)dialog.FindName("CheckUpdate");
             var releases = (Button)dialog.FindName("Releases");
@@ -112,6 +126,37 @@ namespace EpsReader
                 };
                 dialog.ShowDialog();
             }
+        }
+
+        static void ShowLicenses(Window owner)
+        {
+            Window dialog;
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Licenses.xaml"))
+                dialog = (Window)XamlReader.Load(stream);
+            dialog.Owner = owner;
+            Theme.Attach(dialog);
+            var list = (ComboBox)dialog.FindName("Documents");
+            var body = (TextBox)dialog.FindName("DocumentText");
+            var files = new Dictionary<string,string> {
+                { Language.T("授权范围", "License scope"), "LICENSING.md" },
+                { "GNU AGPL v3", "LICENSE" },
+                { Language.T("第三方组件与源码", "Third-party notices and source"), "THIRD_PARTY_NOTICES.md" },
+                { "Ghostscript", "licenses/Ghostscript-components.txt" },
+                { "MuPDF", "licenses/MuPDF-components.txt" },
+                { "Python", "licenses/Python-3.10.9.txt" },
+                { "PyInstaller", "licenses/PyInstaller-6.17.0.txt" },
+                { "WebP · Copyright", "COPYING.txt" },
+                { "WebP · Patents", "PATENTS.txt" }
+            };
+            list.ItemsSource = files.Keys;
+            list.SelectionChanged += delegate {
+                if (list.SelectedItem == null) return;
+                try { body.Text = System.IO.File.ReadAllText(Bundle.FilePath(files[(string)list.SelectedItem])); }
+                catch (System.IO.IOException ex) { body.Text = ex.Message; }
+                body.ScrollToHome();
+            };
+            list.SelectedIndex = 0;
+            dialog.ShowDialog();
         }
 
         static void Launch(string url)

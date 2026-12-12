@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 const root=fileURLToPath(new URL('../docs/app/',import.meta.url))
 const files=readdirSync(root,{recursive:true,withFileTypes:true})
-  .filter(e=>e.isFile()&&/\.(js|css|wasm|webmanifest|html|png|eps)$|^LICENSE$/.test(e.name)&&!['sw.js','offline-assets.js'].includes(e.name))
+  .filter(e=>e.isFile()&&/\.(js|css|wasm|webmanifest|html|png|eps)$|^LICENSE(\.md)?$|^(COPYING|PATENTS)\.txt$/.test(e.name)&&!['sw.js','offline-assets.js'].includes(e.name))
   .map(e=>join(e.parentPath,e.name).slice(root.length).replaceAll('\\','/')).sort()
 const digest=b=>createHash('sha256').update(b).digest('hex')
 const packs={},used=new Set(),directory=join(root,'engine-parts')

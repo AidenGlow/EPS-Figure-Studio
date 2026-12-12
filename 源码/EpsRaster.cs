@@ -153,6 +153,9 @@ namespace EpsReader
                 token.ThrowIfCancellationRequested();
                 if (proc.ExitCode != 0)
                 {
+                    if (proc.ExitCode == unchecked((int)0xc0000135) || proc.ExitCode == unchecked((int)0xc0000139))
+                        throw new InvalidDataException(Language.T("缺少运行库或版本不兼容。请安装或修复 Microsoft Visual C++ x64 运行库，入口在设置中。",
+                            "Missing or incompatible runtime. Install or repair the Microsoft Visual C++ x64 runtime from Settings."));
                     string[] lines = (stdout.Result + "\n" + stderr.Result).Split(new[] {'\n','\r'}, StringSplitOptions.RemoveEmptyEntries);
                     throw new InvalidDataException("图像处理失败。" + (lines.Length == 0 ? "" : "\n" + lines[0]));
                 }

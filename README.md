@@ -1,6 +1,6 @@
 # 科研图阅 · 在线 EPS 阅读器与 Windows 科研图片转换工具
 
-**[网页版 · 在线打开 EPS](https://aidenglow.github.io/EPS-Reader/app/)**　|　**[下载 v1.6.1 · Windows x64 EXE](https://github.com/AidenGlow/EPS-Reader/releases/download/v1.6.1/EPS-Reader-Windows-x64.exe)**　|　[官网](https://aidenglow.github.io/EPS-Reader/)　|　[EPS 打开与转换教程](https://aidenglow.github.io/EPS-Reader/eps/)　|　[源码 ZIP](https://github.com/AidenGlow/EPS-Reader/archive/refs/tags/v1.6.1.zip)
+**[网页版 · 在线打开 EPS](https://aidenglow.github.io/EPS-Reader/app/)**　|　**[下载 v1.6.2 · Windows x64 EXE](https://github.com/AidenGlow/EPS-Reader/releases/download/v1.6.2/EPS-Reader-Windows-x64.exe)**　|　[官网](https://aidenglow.github.io/EPS-Reader/)　|　[EPS 打开与转换教程](https://aidenglow.github.io/EPS-Reader/eps/)　|　[源码 ZIP](https://github.com/AidenGlow/EPS-Reader/archive/refs/tags/v1.6.2.zip)
 
 [English guide](https://aidenglow.github.io/EPS-Reader/en/) · [Open EPS online](https://aidenglow.github.io/EPS-Reader/app/#lang=en) · [PDF to TIFF & DPI calculator](https://aidenglow.github.io/EPS-Reader/en/#calculator)
 
@@ -8,9 +8,20 @@ Open EPS, PDF, SVG and TIFF files locally in your browser. Compare figures and c
 
 **常用工具**　[EPS 转 PNG](https://aidenglow.github.io/EPS-Reader/app/#format=png) · [EPS 转 PDF](https://aidenglow.github.io/EPS-Reader/app/#format=pdf) · [PDF 转 TIFF 和投稿尺寸计算器](https://aidenglow.github.io/EPS-Reader/pdf-to-tiff/)
 
-[网页版](https://aidenglow.github.io/EPS-Reader/app/) 支持 PWA 离线运行、科研图片投稿检查、多图拼版、PDF 拆分、矢量转换和批量处理，文件不会上传。首次访问请等待离线资源就绪。[网页说明与限制](docs/app/README.md) · [离线回归测试](源码/test-offline.cjs)。仅新增网页工具代码采用 [AGPLv3](docs/app/LICENSE)，第三方软件保留各自许可。桌面版及其他网页的授权保持不变。
+[网页版](https://aidenglow.github.io/EPS-Reader/app/) 支持 PWA 离线运行、科研图片投稿检查、多图拼版、PDF 拆分、矢量转换和批量处理，文件不会上传。首次访问请等待离线资源就绪。[网页说明与限制](docs/app/README.md) · [离线回归测试](源码/test-offline.cjs)。
+## 开源许可与对应源码
 
-## v1.6.1 显示与加载更新
+© 2026 AidenGlow。桌面版和网页工作台的自有软件、构建脚本、应用图标和随附示例按 [GNU AGPL 第 3 版](LICENSE)（AGPL-3.0-only）提供，可依条款修改和再分发，不提供担保。授权涵盖此前已发布版本的自有材料。其他官网页面、第三方组件和用户科研图片不在此授权范围内。
+
+[中英文授权声明与历史版本范围](LICENSING.md) · [Windows 组件与源码](THIRD_PARTY_NOTICES.md) · [网页依赖与源码](docs/app/README.md#第三方组件与对应源码) · [历史源码标签](https://github.com/AidenGlow/EPS-Reader/tags)
+
+Original desktop and web application software, build scripts, icons and examples, including previous releases, are available under AGPL-3.0-only, without warranty. See [license scope](LICENSING.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## v1.6.2 开源与运行环境更新
+
+设置中新增离线许可阅读器、本版源码和微软运行库入口。更正旧版 Python 许可文件，补充依赖声明。Windows 版不再打包系统运行库，首次使用时如遇缺少 DLL，请从[微软官方页面](https://learn.microsoft.com/zh-cn/cpp/windows/latest-supported-vc-redist)安装 Visual C++ x64 运行库。
+
+## 显示与加载
 
 Windows 与网页版统一了浮点灰度 TIFF 的预览亮度和无 ICC 的常规 CMYK 样本换算。网页版修复 TIFF 方向及 WMF 物理尺寸，支持渲染组件分块缓存与失败重试。桌面版改善了图元文件中小字和细线的显示。
 
@@ -52,13 +63,14 @@ Windows 与网页版统一了浮点灰度 TIFF 的预览亮度和无 ICC 的常�
 
 ## 从源码构建
 
-使用 Windows x64、.NET Framework 4.x 编译器、WPF、Microsoft Visual C++ x64 运行库和 PowerShell 7。文档组件使用 64 位 Python 3.10 构建。建议在独立 Python 环境下从仓库根目录运行以下命令，生成的 `科研图阅.exe` 位于仓库根目录。
+使用 Windows x64、.NET Framework 4.x 编译器、WPF、Microsoft Visual C++ x64 运行库和 PowerShell 7。文档组件使用 64 位 Python 3.10.9 构建。建议在独立 Python 环境下从仓库根目录运行以下命令，生成的 `科研图阅.exe` 位于仓库根目录。
 
 ```powershell
-python -m pip install PyMuPDF==1.27.2.2 PyInstaller==6.17.0
+python -m pip install PyMuPDF==1.27.2.2 PyInstaller==6.17.0 pyinstaller-hooks-contrib==2025.11
 & '.\源码\构建.ps1'
 # 可选，使用 PowerShell 7 运行打包后的 EMF 和 PDF 回归测试
 & '.\源码\test-desktop.ps1'
+& '.\源码\test-licenses.ps1'
 ```
 
 ## 随附组件

@@ -102,6 +102,10 @@ namespace EpsReader
 点击检查时连接 GitHub，仅查询公开版本信息。|Checks public release information on GitHub on request.
 检查更新|Check for updates
 GitHub 发布页 ↗|GitHub releases ↗
+开源许可|Licenses
+本版源码 ↗|Version source ↗
+VC++ 运行库 ↗|VC++ runtime ↗
+开源许可 · 科研图阅|Licenses · EPS Reader
 默认打开方式|Default apps
 为当前用户注册科研图阅，再到 Windows 默认应用中按格式选择。不会自动更改默认程序。移动 EXE 后请重新注册。|Register for this user, then choose formats in Windows. Register again after moving the EXE.
 注册并选择格式|Register formats

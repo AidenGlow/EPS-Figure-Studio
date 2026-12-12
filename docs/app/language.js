@@ -135,7 +135,7 @@ const labels={
   "PDF 可以翻页，TIFF 和动图取首帧。画布编辑输出为 8 位，JPEG 有损，GIF 限 256 色。字体替代、透明度和色彩可能影响结果。复杂图元和超大图片请用 Windows 版。": "Browse PDF pages. TIFF and animation use the first frame. Canvas output is 8-bit. JPEG is lossy and GIF uses up to 256 colors. Complex metafiles may require Windows.",
   "最多 40 个文件，每个 50 MiB。栅格导出上限 2400 万像素，ZIP 内容合计上限 100 MiB。预览根据设备限制像素，实际 DPI 见体检栏。PDF、EPS 的矢量裁切可能保留框外对象，请勿用于遮盖敏感内容。": "40 files, 50 MiB each. Up to 24 MP per raster export and 100 MiB per ZIP. Vector crops can retain objects outside the frame. Never use them for redaction.",
   "Ctrl + O 打开，Ctrl + S 保存，Ctrl + C 复制，Ctrl + Z 撤销，Ctrl + 0 适应。Shift 临时放大。方向键微调选区，按住 Shift 每次移动 10 像素。Page Up / Down 翻图。": "Ctrl+O open, Ctrl+S save, Ctrl+C copy, Ctrl+Z undo, Ctrl+0 fit. Hold Shift for the loupe. Nudge with arrows, Shift for 10 px. Page Up/Down switches files.",
-  "本网页工具按 AGPLv3 发布，不附带担保。": "AGPLv3, without warranty.",
+  "© 2026 AidenGlow。可按 AGPLv3 修改和再分发，不提供担保。": "© 2026 AidenGlow. You may modify and redistribute under AGPLv3. No warranty.",
   "完整源码、依赖及许可 ↗": "Source and licenses ↗",
   "离线设置": "Offline",
   "离线就绪": "Offline ready",

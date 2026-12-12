@@ -2,7 +2,7 @@
 
 [打开在线工作台](https://aidenglow.github.io/EPS-Reader/app/) · [完整网页源码](https://github.com/AidenGlow/EPS-Reader/tree/main/docs/app) · [AGPLv3](LICENSE)
 
-网页工具的新增代码由 AidenGlow 按 GNU AGPL 第 3 版发布（AGPL-3.0-only），不提供担保。此授权仅适用于本目录新增的网页工具代码。桌面版、官网其他页面、已有图标和示例保留原有授权，依赖项见下文。
+© 2026 AidenGlow。网页工作台及桌面版的自有软件、构建脚本、应用图标和示例，包括历史版本，按 [GNU AGPL 第 3 版](LICENSE)（AGPL-3.0-only）授权，可依条款修改和再分发，不提供担保。官网其他页面和用户文件不在此授权范围内。见[中英文授权声明](../../LICENSING.md)和下方第三方组件说明。
 
 ## 本地运行
 
