@@ -1,3 +1,4 @@
+import {assess,csvRow} from './audit.js'
 // SPDX-License-Identifier: AGPL-3.0-only
 import {settings,offline,limits,read,write,PreviewCache} from './session.js'
 import {svgPDF,metafile} from './bridge.js'
@@ -79,6 +80,7 @@ function controls(){
   $('copy').disabled ||= !navigator.clipboard?.write || !window.ClipboardItem
   $('retry').disabled=!!task||!failed.length
   $('bar').hidden=!entries.length
+  $('auditCsv').disabled=!!task||!limitsAudit()
   $('batch').disabled=!!task||entries.length<2
   $('batchHint').hidden=entries.length<2
   $('prev').disabled=!!task||page<1
@@ -272,7 +274,8 @@ function reset() {
 $('clear').onclick=reset
 window.addEventListener('pagehide',reset)
 function blank(){
-  meta=null
+  meta=null;focusMark=null;showRisk=false;refreshAudit()
+  $('findings').replaceChildren()
   $('paper').hidden=true
   image.width=overlay.width=1;image.height=overlay.height=1
   $('info').replaceChildren()
@@ -365,7 +368,7 @@ function preview(msg='',preserve=false) {
       const result=cached||await job({file:file(),index:page,dpi,ref:reference,opts},signal)
       if(signal.aborted){if(!cached)result.bitmap.close();return}
       const b=result.bitmap
-      meta=result.meta
+      meta=result.meta;focusMark=null;refreshAudit()
       image.width=overlay.width=b.width;image.height=overlay.height=b.height
       image.getContext('2d').drawImage(b,0,0)
       if(!cached&&!cache.put(key,result))b.close()
@@ -402,6 +405,86 @@ async function thumbnails(){
       bitmap.close()
     }catch{if(ctrl.signal.aborted)return;entry.broken=true}
   }
+}
+let auditResult=null,focusMark=null,showRisk=false
+const trAudit=(zh,en)=>document.documentElement.lang==='en'?en:zh
+function limitsAudit(){
+  const fields=['column','minPt','minLine','minDpi']
+  return fields.every(id=>$(id).value!==''&&$(id).validity.valid)?fields.map(number):null
+}
+function refreshAudit(){
+  const a=meta?.audit,settings=limitsAudit()
+  $('audit').hidden=!entries.length
+  auditResult=a&&settings?assess(a,...settings):null
+  $('auditCsv').disabled=!!task||!settings
+  $('risk').disabled=!auditResult
+  $('locate').disabled=!auditResult?.first
+  $('risk').setAttribute('aria-pressed',String(showRisk))
+  $('risk').textContent=showRisk?trAudit('取消高亮','Hide risks'):trAudit('高亮风险','Highlight')
+  const box=$('auditResult'),r=auditResult
+  if(!r){box.textContent=settings?'':trAudit('请核对栏宽及期刊阈值','Check width and limits');return}
+  const value=(n,est)=>n==null?trAudit('未检出','Unknown'):(est?trAudit('估算 ','Est. '):'')+n.toFixed(2)+' pt'
+  box.textContent=[
+    trAudit('最小字号 ','Smallest ')+value(r.size,a.estimatedText)+' · '+trAudit('红框 ','Red ')+r.small.length,
+    trAudit('最细线宽 ','Thinnest ')+value(r.stroke,a.estimatedLine)+' · '+trAudit('橙框 ','Orange ')+r.fine.length,
+    r.density==null?trAudit('位图 DPI 未知或不适用','Raster DPI unknown or N/A'):(r.low?'⚠ ':'')+Math.round(r.density)+' DPI',
+    (a.partial?trAudit('仅部分区域。','Partial. '):'')+trAudit('估算及未检出项请人工复核','Verify estimates and unknowns')
+  ].join('\n')
+}
+function paintAudit(ctx){
+  if(!auditResult||$('report').hidden||(!focusMark&&!showRisk))return
+  ctx.save()
+  const pad=Math.max(2,2/scale)
+  ctx.lineWidth=Math.max(1.2,pad*.8)
+  function rect([l,t,w,h],color){
+    ctx.strokeStyle=color;ctx.fillStyle=color+'20'
+    const box=[l*image.width-pad,t*image.height-pad,w*image.width+2*pad,h*image.height+2*pad]
+    ctx.fillRect(...box);ctx.strokeRect(...box)
+  }
+  if(showRisk){
+    auditResult.fine.forEach(r=>rect(r,'#ed8000'))
+    auditResult.small.forEach(r=>rect(r,'#ed154c'))
+  }
+  if(focusMark)rect(focusMark,'#0096bb')
+  ctx.restore()
+}
+$('risk').onclick=()=>{focusMark=null;showRisk=!showRisk;refreshAudit();paint()}
+$('locate').onclick=()=>{
+  focusMark=auditResult.first
+  const [l,t,w,h]=focusMark
+  autoFit=false
+  scale=Math.max(scale,Math.min(16,view.clientWidth*.75/(Math.max(.01,w)*image.width),view.clientHeight*.35/(Math.max(.01,h)*image.height)))
+  x=view.clientWidth/2-(l+w/2)*image.width*scale
+  y=view.clientHeight/2-(t+h/2)*image.height*scale
+  transform();paint()
+}
+for(const b of document.querySelectorAll('[data-column]'))b.onclick=()=>{$('column').value=b.dataset.column;refreshAudit();paint()}
+for(const id of ['column','minDpi','minLine','minPt'])$(id).addEventListener('input',()=>{refreshAudit();paint()})
+$('auditCsv').onclick=()=>{
+  const settings=limitsAudit(),files=entries.map(e=>e.file)
+  if(!settings||!files.length||task)return
+  const label=trAudit('批量体检 · 首页','Batch checks · first page')
+  action(label,async signal=>{
+    const rows=[csvRow(['File','Page','Width_mm','Min_pt','Min_line_pt','Min_DPI','Smallest_pt','Text_method','Thinnest_pt','Line_method','Effective_DPI','Small_regions','Thin_regions','Low_DPI','Partial','Error'])]
+    const fmt=n=>n==null?'':n.toFixed(3)
+    for(const [i,file] of files.entries()){
+      signal.throwIfAborted()
+      signal.dispatchEvent(new Event('progress'))
+      message(label+' '+(i+1)+' / '+files.length,true)
+      try{
+        const {meta:m}=await job({file,index:0,dpi:180,opts:{auditOnly:true,budget:2.6e6,quiet:true}},signal)
+        const a=m.audit,r=assess(a,...settings)
+        const method=(n,est)=>n==null?'unknown':est?'estimate':'object'
+        rows.push(csvRow([file.name,1,...settings,fmt(r.size),method(r.size,a.estimatedText),fmt(r.stroke),method(r.stroke,a.estimatedLine),fmt(r.density),r.small.length,r.fine.length,r.density==null?'':r.low,a.partial,'']))
+      }catch(e){
+        signal.throwIfAborted()
+        rows.push(csvRow([file.name,1,...settings,...Array(9).fill(''),e.message]))
+      }
+    }
+    signal.throwIfAborted()
+    download(new TextEncoder().encode('\uFEFF'+rows.join('\r\n')),'figure-audit.csv')
+    return label+' · CSV'
+  })
 }
 function report() {
   if(!meta)return
@@ -462,6 +545,7 @@ function transform(){
 function fit(){
   if(!meta)return
   autoFit=true
+  if(focusMark){focusMark=null;paint()}
   scale=Math.min((view.clientWidth-36)/image.width,(view.clientHeight-36)/image.height)
   x=(view.clientWidth-image.width*scale)/2;y=(view.clientHeight-image.height*scale)/2
   transform()
@@ -510,6 +594,7 @@ function paint() {
   view.classList.toggle('draw',mode.value!=='pan')
   const ctx=overlay.getContext('2d')
   ctx.clearRect(0,0,image.width,image.height)
+  paintAudit(ctx)
   const all=drag?.shape?[...edits,drag.shape]:edits
   const crop=all.findLast(s=>s.type==='crop')
   marks(ctx,all.filter(s=>s.type!=='crop'||s===crop))
@@ -650,7 +735,7 @@ $('submit').onclick=()=>{
   options();$('save').click()
 }
 $('copyReport').onclick=async()=>{
-  try{await navigator.clipboard.writeText([file().name,$('info').innerText,$('findings').textContent].join('\n'));message('已复制报告')}
+  try{await navigator.clipboard.writeText([file().name,$('column').value+' mm',$('auditResult').innerText,$('info').innerText,$('findings').textContent].join('\n'));message('已复制报告')}
   catch{message('无法写入剪贴板，请检查权限')}
 }
 function dock(){
@@ -662,7 +747,7 @@ function dock(){
   if(side!=='float'){panel.style.left=panel.style.top=''}
 }
 $('dock').onchange=dock;dock()
-$('toggleReport').onclick=()=>{$('report').hidden=!$('report').hidden;dock()}
+$('toggleReport').onclick=()=>{$('report').hidden=!$('report').hidden;dock();paint()}
 $('gallery').onclick=()=>{
   $('work').classList.toggle('fold')
   if($('work').classList.contains('fold'))background?.abort()
@@ -927,3 +1012,4 @@ $('sheet').onclick=()=>{
   })
 }
 language(launch.get('lang'))
+$('lang').addEventListener('click',refreshAudit)

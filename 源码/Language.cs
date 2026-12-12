@@ -131,6 +131,14 @@ VC++ 运行库 ↗|VC++ runtime ↗
 300 DPI 可用宽度|Width at 300 DPI
 检查范围|Scope
 已停靠在左侧|Docked left
+整图排版预检|Full image checks
+批量体检 CSV|Batch CSV
+栏宽 mm|Width mm
+期刊阈值 · 字号 pt / 线宽 pt / DPI|Limits · type pt / stroke pt / DPI
+最小字号 pt|Min type pt
+最细线宽 pt|Min stroke pt
+定位最小字号|Find smallest
+高亮风险|Highlight
 已停靠在右侧|Docked right";
         public static string Preview(string text)
         {

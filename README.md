@@ -1,6 +1,6 @@
 # 科研图阅 · 在线 EPS 阅读器与 Windows 科研图片转换工具
 
-**[网页版 · 在线打开 EPS](https://aidenglow.github.io/EPS-Reader/app/)**　|　**[下载 v1.6.2 · Windows x64 EXE](https://github.com/AidenGlow/EPS-Reader/releases/download/v1.6.2/EPS-Reader-Windows-x64.exe)**　|　[官网](https://aidenglow.github.io/EPS-Reader/)　|　[EPS 打开与转换教程](https://aidenglow.github.io/EPS-Reader/eps/)　|　[源码 ZIP](https://github.com/AidenGlow/EPS-Reader/archive/refs/tags/v1.6.2.zip)
+**[网页版 · 在线打开 EPS](https://aidenglow.github.io/EPS-Reader/app/)**　|　**[下载 v1.7.0 · Windows x64 EXE](https://github.com/AidenGlow/EPS-Reader/releases/download/v1.7.0/EPS-Reader-Windows-x64.exe)**　|　[官网](https://aidenglow.github.io/EPS-Reader/)　|　[EPS 打开与转换教程](https://aidenglow.github.io/EPS-Reader/eps/)　|　[源码 ZIP](https://github.com/AidenGlow/EPS-Reader/archive/refs/tags/v1.7.0.zip)
 
 [English guide](https://aidenglow.github.io/EPS-Reader/en/) · [Open EPS online](https://aidenglow.github.io/EPS-Reader/app/#lang=en) · [PDF to TIFF & DPI calculator](https://aidenglow.github.io/EPS-Reader/en/#calculator)
 
@@ -17,7 +17,11 @@ Open EPS, PDF, SVG and TIFF files locally in your browser. Compare figures and c
 
 Original desktop and web application software, build scripts, icons and examples, including previous releases, are available under AGPL-3.0-only, without warranty. See [license scope](LICENSING.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-## v1.6.2 开源与运行环境更新
+## v1.7.0 · 本地图片体检
+
+Windows 和网页版支持按 85 mm、180 mm 或自定义栏宽检查整图。可定位最小字号、高亮过小文字与过细线条、自定义字号、线宽和 DPI 阈值，并批量导出 CSV。没有可解析对象时尝试像素估算，结果需人工核对。[查看方法与限制](使用说明.md#整图排版预检)
+
+## 开源与运行环境
 
 设置中新增离线许可阅读器、本版源码和微软运行库入口。更正旧版 Python 许可文件，补充依赖声明。Windows 版不再打包系统运行库，首次使用时如遇缺少 DLL，请从[微软官方页面](https://learn.microsoft.com/zh-cn/cpp/windows/latest-supported-vc-redist)安装 Visual C++ x64 运行库。
 

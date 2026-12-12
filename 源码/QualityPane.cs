@@ -15,7 +15,7 @@ using System.Windows.Media;
 namespace EpsReader
 {
     // One view and one inspection per file revision, independent of zoom and docking.
-    internal sealed class QualityPane : IDisposable
+    internal sealed partial class QualityPane : IDisposable
     {
         const double DefaultWidth = 354;
         readonly Window owner;
@@ -41,7 +41,7 @@ namespace EpsReader
         ColumnDefinition DockColumn { get { return workspace.ColumnDefinitions[left ? 0 : 2]; } }
         double WidthLimit { get { return Math.Min(520, Math.Max(300, workspace.ActualWidth * .46)); } }
 
-        public QualityPane(Window window)
+        public QualityPane(Window window, Func<string[]> gallery, Action<Rect> center)
         {
             owner = window;
             workspace = (Grid)owner.FindName("Workspace");
@@ -60,13 +60,14 @@ namespace EpsReader
             copy = Part<Button>("CopyReport");
             side = Part<Button>("Side");
             detach = Part<Button>("Float");
+            InitAudit(gallery,center);
             toggle.Click += delegate { if (visible) Hide(); else Dock(left); };
             Part<Button>("ClosePanel").Click += delegate { Hide(); };
             side.Click += delegate { Dock(floating != null || !left); };
             detach.Click += delegate { if (floating == null) Float(false); else Dock(false); };
             copy.Click += delegate {
                 if (report == null) return;
-                try { Clipboard.SetText(report.ReportText(name.Text)); copy.Content = "已复制"; }
+                try { Clipboard.SetText(report.ReportText(name.Text) + "\n" + Part<TextBox>("ColumnMm").Text+" mm\n"+Part<TextBlock>("AuditResult").Text); copy.Content = "已复制"; }
                 catch (Exception ex) { MessageBox.Show(floating ?? owner, ex.Message, "复制报告失败"); }
             };
             workspace.SizeChanged += delegate {
@@ -111,7 +112,7 @@ namespace EpsReader
         public void Translate()
         {
             Language.Apply(pane);
-            if (report != null) rows.ItemsSource = report.Rows;
+            if (report != null) { rows.ItemsSource = report.Rows; UpdateAudit(); }
         }
 
         public void PreviewReady() { ready = true; StartInspection(); }
@@ -126,6 +127,8 @@ namespace EpsReader
             if (job != null) { job.Cancel(); job = null; }
             started = false;
             report = null;
+            Part<StackPanel>("AuditPanel").Visibility = Visibility.Collapsed;
+            ClearAudit();
             copy.IsEnabled = false;
             copy.Content = Language.Label("复制报告");
             rows.ItemsSource = null;
@@ -150,6 +153,8 @@ namespace EpsReader
                 var result = await Task.Run(() => Quality.Inspect(path, token), token);
                 if (job != current || disposed) return;
                 report = result;
+                Part<StackPanel>("AuditPanel").Visibility = Visibility.Visible;
+                UpdateAudit();
                 rows.ItemsSource = result.Rows;
                 Part<Image>("Thumbnail").Source = result.Thumbnail;
                 Part<TextBlock>("Note").Text = result.Note;
@@ -170,6 +175,7 @@ namespace EpsReader
 
         void Hide()
         {
+            ClearAudit();
             visible = false;
             toggle.IsChecked = false;
             if (job != null) ResetReport();
@@ -323,6 +329,7 @@ namespace EpsReader
         public void Dispose()
         {
             disposed = true;
+            if (batchJob != null) batchJob.Cancel();
             if (job != null) { job.Cancel(); job = null; }
             CloseFloat();
         }

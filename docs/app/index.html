@@ -108,13 +108,18 @@
   </section>
   <aside class="settings">
     <section class="panel" id="report"><div id="grip"></div>
-      <div class="row"><h2>图片体检</h2><select id="dock"><option value="right">靠右</option><option value="left">靠左</option><option value="float">浮动</option></select></div><h3 id="name"></h3><dl id="info"></dl>
-      <details id="preflight"><summary>投稿检查</summary><ul id="findings"></ul>
+      <div class="row"><h2>图片体检</h2><select id="dock"><option value="right">靠右</option><option value="left">靠左</option><option value="float">浮动</option></select></div><h3 id="name"></h3><section id="audit" hidden>
+        <div class="row"><strong>整图排版预检</strong><button id="auditCsv">批量体检 CSV</button></div>
+        <div class="row"><label>栏宽 mm<input id="column" type="number" min="1" max="5000" step="any" value="85"></label><button data-column="85">85</button><button data-column="180">180</button></div>
+        <div id="auditResult" aria-live="polite"></div>
+        <div class="row"><button id="locate">定位最小字号</button><button id="risk" aria-pressed="false">高亮风险</button></div>
+      </section>
+      <details id="preflight"><summary>期刊阈值与导出检查</summary><ul id="findings"></ul>
         <label>最低 DPI<input type="number" id="minDpi" min="1" max="2400" value="300"></label>
-        <label>最小字号 pt<input type="number" id="minPt" min="0" max="200" value="7"></label>
+        <label>最小字号 pt<input type="number" step="0.1" id="minPt" min="0" max="200" value="7"></label>
         <label>最细线宽 pt<input type="number" id="minLine" step=".05" min="0" value="0.3"></label>
         <p>自定义参考值，非期刊官方标准。缺失信息须人工核对。</p>
-      </details><button id="copyReport">复制报告</button>
+      </details><dl id="info"></dl><button id="copyReport">复制报告</button>
     </section>
     <section class="panel">
       <div class="row"><h2>转换与导出</h2><button id="topSave" class="blue">导出</button></div>

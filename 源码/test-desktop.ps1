@@ -49,6 +49,19 @@ try {
     & python -c "import sys,pymupdf as p,pathlib; pages=sorted(pathlib.Path(sys.argv[1]).glob('*.pdf')); assert [p.open(f)[0].get_text().strip() for f in pages]==['ONE','TWO']" $out
     if ($LASTEXITCODE) { throw 'PDF page order or text changed' }
     Write-Output 'PDF split OK'
+
+    $png = Join-Path $folder 'text.png'
+    & python -c "import sys,pymupdf as p; d=p.open(); page=d.new_page(width=360,height=200); page.insert_text((90,100),'TEST SMALL',fontsize=6); page.draw_line((70,150),(300,150),width=.2); page.get_pixmap(dpi=288).save(sys.argv[1])" $png
+    if ($LASTEXITCODE) { throw 'Failed to generate text fixture' }
+    $report = $assembly.GetType('EpsReader.Quality').GetMethod('Inspect').Invoke($null,[object[]]@([string]$png,$token))
+    $a = $report.Audit
+    $single = $a.Assess(85,7,.4,300)
+    $wide = $a.Assess(180,7,.4,300)
+    if (!$a.EstimateText -or !$a.EstimateLine -or $single.Small.Count -ne 1 -or $single.Fine.Count -ne 1 -or
+        $wide.Small.Count -ne 0 -or !$wide.Low -or $single.Low -or [math]::Abs($wide.Size/$single.Size-180/85) -gt .0001) {
+        throw 'Raster preflight mismatch'
+    }
+    Write-Output 'PASS raster text, lines, width simulation and DPI checks'
 } finally {
     if ([IO.Path]::GetDirectoryName($folder) -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) -and
         [IO.Path]::GetFileName($folder) -match '^reader-test-[0-9a-f]{32}$') {

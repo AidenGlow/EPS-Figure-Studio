@@ -1,3 +1,4 @@
+import {region} from './audit.js'
 // SPDX-License-Identifier: AGPL-3.0-only
 // Replay the standard GDI records in scientific plots, including EMF+ Dual's
 // GDI stream. Other layouts continue through the general metafile decoder.
@@ -52,7 +53,7 @@ stock.set(8,{pen:null})
 const defaultFont={face:'Arial',height:12,weight:400,angle:0}
 for(const i of [10,11,12,13,14,16,17])stock.set(i,{font:defaultFont})
 
-function textRun(ctx,r,dc){
+function textRun(ctx,r,dc,track,box){
   const u=p=>r.getUint32(p,true),i=p=>r.getInt32(p,true)
   const n=u(44),off=u(48),flags=u(52),dx=u(72)
   if(n>100000||off+2*n>r.byteLength||dx&&dx+4*n>r.byteLength)fail()
@@ -77,6 +78,15 @@ function textRun(ctx,r,dc){
   else length=ctx.measureText(text).width
   let x=(align&6)===6?-length/2:align&2?-length:0
   const start=x
+  if(track&&text.trim()){
+    const size=f.height*track.h/box.height
+    const top=(align&24)===24?-.8*f.height:align&8?-f.height:0
+    const a=-f.angle*Math.PI/1800,c=Math.cos(a),s=Math.sin(a)
+    const points=[[x,top],[x+length,top],[x,top+f.height],[x+length,top+f.height]]
+    const xs=points.map(([p,q])=>(i(36)-box.x+p*c-q*s)*track.w/box.width)
+    const ys=points.map(([p,q])=>(i(40)-box.y+p*s+q*c)*track.h/box.height)
+    region(track,'letters',[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],size)
+  }
   if(dc.opaque&&!(flags&2)){
     const metrics=ctx.measureText(text)
     ctx.fillStyle=dc.bg
@@ -168,7 +178,7 @@ export function openEmf(buffer){
           break
         }
         case 84:
-          textRun(ctx,r,dc)
+          textRun(ctx,r,dc,meta.track,box)
           if(fonts.size<12)fonts.add(dc.font.face)
           meta.small=Math.min(meta.small??Infinity,dc.font.height*meta.h/box.height)
           break

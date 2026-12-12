@@ -1,3 +1,4 @@
+import {region,analyze} from './audit.js'
 // SPDX-License-Identifier: AGPL-3.0-only
 import './offline-assets.js'
 import './engines.js'
@@ -58,7 +59,14 @@ function inspect(page,meta) {
     let images=0, small=Infinity, res=Infinity
     const fonts=new Set(),boxes=[]
     text.walk({
-      onChar(c,origin,font,size){if(size>0) small=Math.min(small,size);fonts.add(font.getName())},
+      onChar(c,origin,font,size,quad){
+        fonts.add(font.getName())
+        if(size>0&&c.trim()){
+          small=Math.min(small,size)
+          const [a,b,c1,d,e,f,g,h]=quad
+          region(meta,'letters',[Math.min(a,c1,e,g),Math.min(b,d,f,h),Math.max(a,c1,e,g),Math.max(b,d,f,h)],size)
+        }
+      },
       onImageBlock(box,m,image){
         images++;boxes.push(box)
         res=Math.min(res,72*image.getWidth()/Math.hypot(m[0],m[1]),72*image.getHeight()/Math.hypot(m[2],m[3]))
@@ -231,6 +239,7 @@ async function run({file,index=0,svg,ref,refSvg,fmt,dpi,area=full,shapes=[],zip,
   }
   const source=await open(file,index,!fmt&&!opts.thumb,svg), {meta}=source
   const m=source.draw?await mupdf():null
+  if(source.drawEmf&&!fmt&&!opts.thumb)meta.track={w:meta.w,h:meta.h}
   if(angle%2)[meta.w,meta.h]=[meta.h,meta.w]
   if(!fmt&&!meta.vector)Object.assign(meta,details(new Uint8Array(await file.slice(0,1048576).arrayBuffer()),ext(file)))
   if(fmt&&trim){
@@ -254,6 +263,14 @@ async function run({file,index=0,svg,ref,refSvg,fmt,dpi,area=full,shapes=[],zip,
   const cw=w-2*margin,ch=h-2*margin
   const transparent=fmt&&alpha&&!ref&&['png','webp','tif','tiff'].includes(fmt)
   let canvas=pixels(source,cw,ch,area,m,transparent,opts)
+  if(!fmt&&!opts.thumb){
+    if(meta.track){
+      meta.letters=meta.track.letters;meta.partial=meta.track.partial;meta.emfText=true
+      delete meta.track
+    }
+    meta.audit=analyze(meta,canvas,opts)
+    if(opts.auditOnly){canvas.width=1;return {meta}}
+  }
   if(ref) {
     const other=await open(ref,0,false,refSvg)
     const rh=opts.equal?Math.max(1,Math.round(cw*other.meta.h/other.meta.w*area[3]/area[2])):ch
@@ -282,7 +299,7 @@ async function run({file,index=0,svg,ref,refSvg,fmt,dpi,area=full,shapes=[],zip,
 onmessage=async e=>{
   try {
     const result=await run(e.data)
-    postMessage(result,[result.bitmap || result.bytes.buffer])
+    postMessage(result,result.bitmap||result.bytes?[result.bitmap||result.bytes.buffer]:[])
   } catch(error) {
     postMessage({error:error.message || '无法解码此文件'})
   }

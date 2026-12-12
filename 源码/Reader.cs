@@ -19,7 +19,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 
 [assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.6.2.0")]
+[assembly: AssemblyFileVersion("1.7.0.0")]
 [assembly: AssemblyCopyright("Copyright © 2026 AidenGlow · AGPL-3.0-only")]
 [assembly: AssemblyProduct("科研图阅")]
 [assembly: AssemblyTitle("科研图阅")]
@@ -89,7 +89,7 @@ namespace EpsReader
             InitGallery();
             Find<Button>("Settings").Click += delegate { SettingsWindow.Show(window); };
             InitRefresh();
-            quality = new QualityPane(window);
+            quality = new QualityPane(window, () => files.ToArray(), FocusRegion);
             InitWorkspace();
             lensToggle.Click += delegate { if (lensToggle.IsChecked == true) selectArea.IsChecked = false; UpdateLens(); };
             stage.MouseMove += delegate { UpdateLens(); };
@@ -323,6 +323,21 @@ namespace EpsReader
                 fitHighlighted = fitting;
                 fit.Style = (Style)window.FindResource(fitting ? "Soft" : "Quiet");
             }
+        }
+
+        void FocusRegion(Rect box)
+        {
+            if (drawing == null) return;
+            double factor = Math.Min(viewport.ViewportWidth*.75/(Math.Max(.01,box.Width)*picture.Width),
+                viewport.ViewportHeight*.35/(Math.Max(.01,box.Height)*picture.Height));
+            zoom = Math.Max(CurrentZoom(), Math.Min(32, CurrentZoom()*factor));
+            LayoutPage();
+            viewport.UpdateLayout();
+            var target = picture.TranslatePoint(new Point((box.X+box.Width*.5)*picture.Width,
+                (box.Y+box.Height*.5)*picture.Height), viewport);
+            viewport.ScrollToHorizontalOffset(viewport.HorizontalOffset+target.X-viewport.ViewportWidth*.5);
+            viewport.ScrollToVerticalOffset(viewport.VerticalOffset+target.Y-viewport.ViewportHeight*.5);
+            RefreshAutoPreview();
         }
 
         void ZoomBy(double factor, Point? anchor)

@@ -11,6 +11,7 @@ namespace EpsReader
     internal sealed class Quality
     {
         readonly List<KeyValuePair<string, string>> rows = new List<KeyValuePair<string, string>>();
+        public readonly Audit Audit = new Audit();
         string note;
         BitmapSource thumbnail;
 
@@ -21,12 +22,13 @@ namespace EpsReader
             var report = new Quality();
             report.Add("文件格式", Path.GetExtension(path).Substring(1).ToUpperInvariant() +
                 string.Format("  ·  {0:N0} 字节", new FileInfo(path).Length));
-            var sample = EpsRaster.Render(path, null, 950, 950, 1, 0, token);
+            var sample = EpsRaster.Render(path, null, 1800, 1800, 1, 0, token);
             report.thumbnail = sample.Bitmap;
             if (sample.PageCount > 1) report.Add("检查范围", string.Format("第 1 页 / 帧，共 {0} 页 / 帧", sample.PageCount));
             report.Add("物理尺寸", string.Format("{0:0.##} × {1:0.##} mm", sample.WidthPoints * 25.4 / 72, sample.HeightPoints * 25.4 / 72));
             if (FigureFiles.Document(path)) report.Vector(path, token);
             else report.Raster(path, token);
+            report.Audit.Scan(sample.Bitmap, token);
             report.Add("四周白边估算", Margins(sample, token));
             report.note += " 白边按白底预览估算，依次为左、上、右、下。";
             return report;
@@ -40,6 +42,7 @@ namespace EpsReader
                 string pdf = Path.Combine(work.Path, "page.pdf");
                 EpsRaster.Export(path, pdf, new ExportOptions { Extension = "pdf" }, token);
                 FigureFiles.Tool(work.Path, "inspect", token);
+                Audit.Read(Path.Combine(work.Path,"regions.tsv"));
                 foreach (string line in File.ReadAllLines(Path.Combine(work.Path, "stats.txt")))
                 {
                     string[] pair = line.Split(new[] {'\t'}, 2);
@@ -67,7 +70,7 @@ namespace EpsReader
                 Add("按栏宽排版", string.Format("85 mm 约 {0:0} DPI  ·  180 mm 约 {1:0} DPI",
                     layout.PixelsX * 25.4 / 85, layout.PixelsX * 25.4 / 180));
                 Add("300 DPI 可用宽度", string.Format("约 {0:0.##} mm", layout.PixelsX * 25.4 / 300));
-                Add("字体与描边", "像素中无法直接测量字号、字体嵌入和线宽");
+                if (!page.Metafile) Audit.Pixels=layout.PixelsX;
                 note = format == "Gray32Float" ? "浮点灰度预览按 0 到 1 线性映射，超出范围时按有限像素的最小值和最大值拉伸。请保留原始数据。" :
                     page.Metafile ? "图元文件在本机栅格化，按渲染后的像素评估。" :
                     "文件分辨率来自解码器，缺少元数据时可能采用默认值。排版清晰度取决于原始像素和实际放置宽度。";

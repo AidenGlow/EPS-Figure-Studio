@@ -117,7 +117,7 @@ def image_stats(page, images):
     densities = []
     colors = set()
     for image in images:
-        rect = pdf.Rect(image["bbox"]) & page.rect
+        rect = pdf.Rect(image["bbox"]) * page.rotation_matrix & page.rect
         if rect.is_empty or not rect.is_valid:
             continue
         a, b, c, d = image["transform"][:4]
@@ -137,7 +137,7 @@ def image_stats(page, images):
         largest = max(densities, key=lambda t: t[0])[1]
         lowest = min(d for _, d in densities)
         resolution = f"最大面积位图约 {largest:.0f} DPI · 最低约 {lowest:.0f} DPI"
-    return sum(coverage) * 100 / grid ** 2, resolution, colors
+    return sum(coverage) * 100 / grid ** 2, resolution, colors, min((d for _, d in densities), default=None)
 
 
 def inspect():
@@ -146,7 +146,40 @@ def inspect():
         drawings = page.get_cdrawings()
         text = [span for span in page.get_texttrace() if span["type"] != 3 and span["chars"]]
         images = page.get_image_info()
-        coverage, dpi, colors = image_stats(page, images)
+        coverage, dpi, colors, density = image_stats(page, images)
+        # Keep the smallest objects when complex plots exceed the overlay budget.
+        import heapq
+        w, h = page.rect.width, page.rect.height
+        rotation = page.rotation_matrix
+        with open("regions.tsv", "w", encoding="utf-8") as out:
+            if density is not None:
+                print("D", density*w/72, sep="\t", file=out)
+
+            def objects(items, size_key, bounds_key):
+                for item in items:
+                    size = item.get(size_key)
+                    if size is None or size < 0 or not math.isfinite(size):
+                        continue
+                    if size_key == "width" and "s" not in item["type"]:
+                        continue
+                    if size_key == "size" and (not size or not item.get("opacity", 1)):
+                        continue
+                    # Transform endpoints explicitly, including zero-height lines.
+                    x, y, u, v = item[bounds_key]
+                    a = pdf.Point(x, y) * rotation
+                    b = pdf.Point(u, v) * rotation
+                    l, t = max(0, min(a.x,b.x)), max(0, min(a.y,b.y))
+                    r, bot = min(w, max(a.x,b.x)), min(h, max(a.y,b.y))
+                    if r >= l and bot >= t:
+                        yield size/w, l/w, t/h, (r-l)/w, (bot-t)/h
+
+            for kind, records in (("T", objects(text, "size", "bbox")),
+                                  ("L", objects(drawings, "width", "rect"))):
+                regions = heapq.nsmallest(2049, records)
+                if len(regions) > 2048:
+                    print("P", file=out)
+                for ratio, x, y, dx, dy in regions[:2048]:
+                    print(kind, x, y, dx, dy, ratio, sep="\t", file=out)
         for drawing in drawings:
             for component in ("fill", "color"):
                 color = drawing.get(component)

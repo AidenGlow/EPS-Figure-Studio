@@ -1,3 +1,4 @@
+import {region} from './audit.js'
 // SPDX-License-Identifier: AGPL-3.0-only
 export function drawing(m,page,meta) {
   const colors=new Set(), missing=new Set(),seen=new Set()
@@ -28,7 +29,9 @@ export function drawing(m,page,meta) {
     const dev=new m.Device({
       strokePath(path,stroke,matrix,cs){
         const [a,b,c,d]=matrix
-        line=Math.min(line,stroke.getLineWidth()*Math.sqrt(Math.abs(a*d-b*c)));color(cs)
+        const width=stroke.getLineWidth()*Math.sqrt(Math.abs(a*d-b*c))
+        line=Math.min(line,width);color(cs)
+        region(meta,'strokes',path.getBounds(stroke,matrix),width)
       },
       fillPath(path,evenOdd,ctm,cs){color(cs)},
       fillText(text,ctm,cs){color(cs)},

@@ -186,3 +186,10 @@ label:has(input[type=checkbox]){justify-content:flex-start;gap:6px}
 #shared:empty,#preset:empty{display:none}
 #shared{overflow-wrap:anywhere;color:var(--good)}
 #preset{color:var(--accent);font-size:15px}
+#audit{display:grid;gap:7px;background:var(--bg);border:1px solid var(--line);padding:9px;border-radius:7px}
+#audit .row{gap:5px;flex-wrap:wrap;justify-content:space-between}
+#audit label{flex:1;gap:4px;white-space:nowrap}
+#audit #column{min-width:50px;width:68px}
+#audit button{font-size:13px;padding:4px 8px}
+#audit button[aria-pressed=true]{border-color:var(--accent);background:var(--tint);color:var(--accent)}
+#auditResult{white-space:pre-line;font-size:13px;overflow-wrap:anywhere}

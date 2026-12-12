@@ -118,7 +118,7 @@ namespace EpsReader
             galleryToggle.IsEnabled = false;
             drawing = null; picture.Source = null; viewport.Visibility = Visibility.Hidden;
             filename.Text = status.Text = ""; filename.ToolTip = null;
-            window.Title = "科研图阅 1.6.2";
+            window.Title = "科研图阅 1.7.0";
             PaintTabs(); UpdateControls();
             ShowMessage(Language.T("将图片或文件夹拖到这里","Drop images or a folder here"), "Ctrl+O");
             sample.Visibility = Visibility.Visible;

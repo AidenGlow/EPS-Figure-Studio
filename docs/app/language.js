@@ -74,6 +74,8 @@ const labels={
   "靠右": "Right",
   "靠左": "Left",
   "浮动": "Float",
+  "整图排版预检":"Full image checks","批量体检 CSV":"Batch CSV","栏宽 mm":"Width mm",
+  "定位最小字号":"Find smallest","高亮风险":"Highlight","期刊阈值与导出检查":"Journal limits & export checks",
   "投稿检查": "Submission checks",
   "最低 DPI": "Min DPI",
   "最小字号 pt": "Min type (pt)",

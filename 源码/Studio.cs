@@ -24,6 +24,8 @@ namespace EpsReader
         readonly CancellationTokenSource lifetime = new CancellationTokenSource();
         readonly ComboBox dpi = new ComboBox { Width = 92 };
         readonly TextBox width = new TextBox { Width = 68 };
+        readonly TextBox minType = new TextBox { Text = "7", Width = 50 };
+        readonly TextBox minStroke = new TextBox { Text = "0.3", Width = 55 };
         readonly TextBox minimum = new TextBox { Text = "300", Width = 55 };
         readonly ComboBox format = new ComboBox { Width = 94, ItemsSource = new[] {"TIFF","PNG","JPG","WebP"}, SelectedIndex = 0 };
         readonly Slider quality = new Slider { Minimum = 1, Maximum = 100, Value = 95, Width = 125, IsSnapToTickEnabled = true, TickFrequency = 1 };
@@ -114,7 +116,10 @@ namespace EpsReader
             Row(colours,ActionButton(T("还原","Reset"),()=>{ editor.Turns = 0; editor.FlipX = editor.FlipY = false; colours.SelectedIndex = 0; RefreshEdit(); }));
             Dimensions(false);
             Heading(T("投稿检查 · 参考值","Submission checks · estimates"));
-            Row(T("最低 DPI","Min DPI"),minimum, "7 pt / 0.3 pt");
+            Row(T("最低 DPI","Min DPI"),minimum);
+            Row(T("字号 pt","Type pt"),minType,T("线宽 pt","Stroke pt"),minStroke);
+            minType.TextChanged += delegate { Check(); };
+            minStroke.TextChanged += delegate { Check(); };
             side.Children.Add(report);
             width.TextChanged += delegate { Check(); };
             minimum.TextChanged += delegate { Check(); };
@@ -146,7 +151,7 @@ namespace EpsReader
                     return RasterPage.Pixels(image,ExportLayout.Pixels(image.PixelWidth*factor),ExportLayout.Pixels(image.PixelHeight*factor),96,96,false,token);
                 });
                 RefreshEdit();
-                if (FigureFiles.Document(source)) checks = await Task.Run(()=>Quality.Inspect(source,token));
+                checks = await Task.Run(()=>Quality.Inspect(source,token));
                 Check();
             }
             catch (OperationCanceledException) { }
@@ -174,9 +179,12 @@ namespace EpsReader
                 report.Text = T("宽度 1–2000 mm，最低 DPI 1–1200。","Width 1–2000 mm, minimum DPI 1–1200.");
                 return;
             }
+            double type,stroke;
+            if(!double.TryParse(minType.Text.Replace(',','.'),NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out type) ||
+               !double.TryParse(minStroke.Text.Replace(',','.'),NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out stroke) || type>200)
+            { report.Text=T("请核对字号与线宽","Check type and stroke limits"); return; }
             int d = DpiOptions.Value(dpi);
             double pts = editor.PortraitSwap ? original.HeightPoints : original.WidthPoints;
-            double ratio = mm*72/(25.4*pts);
             double px = editor.PortraitSwap ? original.SourceHeight : original.SourceWidth;
             var lines = new List<string> { (d < min ? "⚠ " : "✓ ") + T("输出 ","Output ") + ExportLayout.Pixels(mm*d/25.4)+" px · "+d+" DPI" };
             if (px > 0)
@@ -184,20 +192,16 @@ namespace EpsReader
                 double effective = px*25.4/mm;
                 lines.Add((effective < min ? "⚠ " : "✓ ") + T("原图有效分辨率 ","Source ") + effective.ToString("0.#")+" DPI");
             }
-            else if (checks != null)
+            if (checks != null)
             {
-                foreach (var row in checks.RawRows)
-                {
-                    if (row.Key == "字体资源" && row.Value.Contains("未嵌入")) lines.Add(T("⚠ 有字体未嵌入或未知","⚠ Unembedded or unknown fonts"));
-                    bool res = row.Key == "位图有效分辨率", font = row.Key == "最小字号";
-                    if (!res && !font && row.Key != "最细描边") continue;
-                    var values = Regex.Matches(row.Value,@"\d+(?:\.\d+)?").Cast<Match>().ToArray();
-                    if (values.Length == 0) continue;
-                    double number = double.Parse(values.Last().Value,CultureInfo.InvariantCulture) * (res ? 1/ratio : ratio);
-                    lines.Add((number < (res ? min : font ? 7 : .3) ? "⚠ " : "✓ ")+
-                        (res ? T("内嵌位图 ","Embedded ") : font ? T("字号 ","Font ") : T("线宽 ","Stroke "))+
-                        number.ToString("0.##") + (res ? " DPI" : " pt"));
-                }
+                var a=checks.Audit;
+                var r=a.Assess(mm*original.WidthPoints/pts,type,stroke,min);
+                if (checks.RawRows.Any(row=>row.Key=="字体资源" && row.Value.Contains("未嵌入")))
+                    lines.Add(T("⚠ 有字体未嵌入或未知","⚠ Unembedded or unknown fonts"));
+                if (px<=0&&r.Density.HasValue)
+                    lines.Add((r.Low?"⚠ ":"")+T("内嵌位图 ","Embedded ")+r.Density.Value.ToString("0.#")+" DPI");
+                lines.Add((r.Small.Count>0?"⚠ ":"")+T("字号 ","Font ")+Audit.Value(r.Size,a.EstimateText));
+                lines.Add((r.Fine.Count>0?"⚠ ":"")+T("线宽 ","Stroke ")+Audit.Value(r.Stroke,a.EstimateLine));
             }
             if (lines.Count == 1) lines.Add(T("文字、描边及位图细节待核对","Check text, strokes and raster details manually"));
             report.Text = string.Join("\n",lines);

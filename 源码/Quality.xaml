@@ -31,6 +31,29 @@
   <ScrollViewer x:Name="Details" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="15,6,15,12">
       <TextBlock x:Name="Progress" Text="正在检查图片…" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,12"/>
+      <StackPanel x:Name="AuditPanel" Visibility="Collapsed" Margin="0,0,0,12">
+        <WrapPanel>
+          <TextBlock Text="整图排版预检" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0"/>
+          <Button x:Name="AuditCsv" Content="批量体检 CSV" Padding="8,3" MinHeight="28"/>
+        </WrapPanel>
+        <WrapPanel Margin="0,7,0,0">
+          <TextBlock Text="栏宽 mm" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <TextBox x:Name="ColumnMm" Width="62" Text="85" VerticalContentAlignment="Center"/>
+          <Button x:Name="SingleWidth" Content="85" Margin="5,0" Padding="10,2" MinHeight="28"/>
+          <Button x:Name="DoubleWidth" Content="180" Padding="10,2" MinHeight="28"/>
+        </WrapPanel>
+        <TextBlock Text="期刊阈值 · 字号 pt / 线宽 pt / DPI" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,6,0,3"/>
+        <UniformGrid Columns="3">
+          <TextBox x:Name="LimitPt" Text="7" Margin="0,0,4,0" ToolTip="最小字号 pt"/>
+          <TextBox x:Name="LimitLine" Text="0.3" Margin="0,0,4,0" ToolTip="最细线宽 pt"/>
+          <TextBox x:Name="LimitDpi" Text="300" ToolTip="最低 DPI"/>
+        </UniformGrid>
+        <TextBlock x:Name="AuditResult" TextWrapping="Wrap" FontSize="13" Margin="0,6"/>
+        <WrapPanel>
+          <Button x:Name="LocateSmall" Content="定位最小字号" Padding="8,3" MinHeight="28" Margin="0,0,5,0"/>
+          <Button x:Name="HighlightRisk" Content="高亮风险" Padding="8,3" MinHeight="28"/>
+        </WrapPanel>
+      </StackPanel>
       <ItemsControl x:Name="Rows" FontSize="13">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
