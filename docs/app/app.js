@@ -127,7 +127,7 @@ function localURL(blob) {
 }
 function revoke(url){URL.revokeObjectURL(url);urls.delete(url)}
 // SVG is decoded in image mode only. Never attach user markup to the DOM.
-async function decodeSVG(file,dpi,preview,signal) {
+async function decodeSVG(file,dpi,preview,signal,audit=false) {
   if(file?.physical)return {bitmap:await createImageBitmap(file),meta:file.physical}
   if(!file||ext(file)!=='svg')return
   const url=localURL(new Blob([file],{type:'image/svg+xml'})), img=new Image()
@@ -148,7 +148,7 @@ async function decodeSVG(file,dpi,preview,signal) {
     }
     signal.throwIfAborted()
     const [w,h]=dimensions(meta,dpi)
-    const factor=preview?previewScale(w,h):1
+    const factor=preview?Math.max(previewScale(w,h),audit?Math.min(360/dpi,1800/Math.max(w,h)):0):1
     if(!preview&&(w*h>limits().cap||Math.max(w,h)>16384))error('SVG 整页过大，请降低 DPI')
     const canvas=document.createElement('canvas')
     canvas.width=Math.max(1,Math.floor(w*factor));canvas.height=Math.max(1,Math.floor(h*factor))
@@ -173,7 +173,7 @@ async function job(opts,signal,prefix='') {
   opts.file=await prepare(opts.file)
   opts.ref=await prepare(opts.ref)
   signal.throwIfAborted()
-  opts.svg=await decodeSVG(opts.file,opts.dpi,!opts.fmt,signal)
+  opts.svg=await decodeSVG(opts.file,opts.dpi,!opts.fmt,signal,!opts.fmt&&!opts.opts.thumb)
   opts.refSvg=await decodeSVG(opts.ref,opts.dpi,!opts.fmt,signal)
   signal.throwIfAborted()
   const worker=new Worker('./worker.js',{type:'module'})
@@ -472,7 +472,7 @@ $('auditCsv').onclick=()=>{
       signal.dispatchEvent(new Event('progress'))
       message(label+' '+(i+1)+' / '+files.length,true)
       try{
-        const {meta:m}=await job({file,index:0,dpi:180,opts:{auditOnly:true,budget:2.6e6,quiet:true}},signal)
+        const {meta:m}=await job({file,index:0,dpi:360,opts:{auditOnly:true,budget:2.6e6,quiet:true}},signal)
         const a=m.audit,r=assess(a,...settings)
         const method=(n,est)=>n==null?'unknown':est?'estimate':'object'
         rows.push(csvRow([file.name,1,...settings,fmt(r.size),method(r.size,a.estimatedText),fmt(r.stroke),method(r.stroke,a.estimatedLine),fmt(r.density),r.small.length,r.fine.length,r.density==null?'':r.low,a.partial,'']))

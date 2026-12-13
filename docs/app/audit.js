@@ -21,22 +21,134 @@ export function region(meta,type,box,size){
   add(list,[x,y,u-x,v-y,z])
 }
 
-// Use 8-connected ink components, regular baselines and long narrow runs.
-// This measures apparent type height, not text content or font metadata.
+// Accumulate the fractional coverage at both antialiased edges instead of
+// counting every touched pixel as a full stroke. Sample the middle of a rule
+// to avoid line caps. Colour and thickness can be ambiguous below one pixel.
+function ruleWidth(gray,w,h,bg,contrast,l,r,t,b){
+  const vertical=b-t>r-l,stride=vertical?1:w
+  const start=vertical?t:l,end=vertical?b:r
+  const low=vertical?l:t,high=vertical?r:b,max=vertical?w:h
+  const lo=Math.max(0,low-1),hi=Math.min(max-1,high+1)
+  let sum=0,peak=0,n=0
+  for(let a=start+2;a<=end-2;a+=Math.ceil((end-start)/80)){
+    const offset=vertical?a*w:a
+    n++
+    for(let k=lo;k<=hi;k++){
+      const d=Math.abs(gray[offset+k*stride]-bg)
+      if(d>5)sum+=d
+      peak=Math.max(peak,d)
+    }
+  }
+  const full=high-low>=2?peak:contrast
+  return Math.min(high-low+1,sum/(n*Math.max(1,full)))
+}
+
+// Collect nearby glyphs on a common line before estimating cap height.
+// A lowercase-only fragment must not become a second, smaller font size.
+function readRow(group,text,w,h,gray,bg,threshold){
+  group.sort((a,b)=>a.l-b.l)
+  for(let i=0;i<group.length;){
+    const start=i,first=group[i++]
+    let {l,r,t,b,v}=first
+    while(i<group.length&&group[i].l-r<=v*1.65){
+      const a=group[i++];r=Math.max(r,a.r);t=Math.min(t,a.t);b=Math.max(b,a.b);v=Math.max(v,a.v)
+    }
+    const n=i-start
+    if(n<2||r-l<1.05*v||b-t>1.65*v)continue
+    if(n===2&&(Math.min(first.v,group[start+1].v)<v*.82||group[start+1].l-first.r>v*.5||
+      Math.abs(first.area-group[start+1].area)<first.area*.08||first.u>v||group[start+1].u>v))continue
+    const run=group.slice(start,i)
+    // Equally spaced, identical filled symbols are usually scatter markers.
+    if(n>=4&&run.every((a,j)=>Math.abs(a.v-first.v)<=1&&Math.abs(a.u-first.u)<=1&&
+      Math.abs(a.area-first.area)<=first.area*.04&&Math.abs(a.l-l-j*(run[1].l-l))<=1))continue
+    if(run.filter((a,j)=>j&&a.l<run[j-1].r-a.u*.25).length>=n*.3)continue
+    const heights=run.map(a=>a.v).sort((a,b)=>b-a)
+    const mixed=heights[n-1]<heights[0]*.82,tall=heights[Math.floor(n*(mixed ? .1 : .25))]
+    const square=run.filter(a=>a.u>=a.v*.78&&a.u<=a.v*1.18&&a.v>=tall*.84).length
+    // Square capitals and ideographs can have the same aspect ratio. Check
+    // interior stroke frequency at a handful of scan lines as well.
+    let complex=0
+    if(square>=n*.3)for(const a of run){
+      let dense=false
+      for(let j=1;j<=5&&!dense;j++){
+        const offset=Math.floor(a.t+a.v*j/6)*w
+        let runs=0,last=false
+        for(let x=a.l;x<=a.r;x++){
+          const on=Math.abs(gray[offset+x]-bg)>threshold
+          if(on&&!last)runs++
+          last=on
+        }
+        dense=runs>=4
+      }
+      if(dense)complex++
+    }
+    const wide=complex>=Math.max(2,n*.20)
+    // Align to the median baseline. Parentheses and descenders may span
+    // the full line box, which is taller than the capitals in the same font.
+    let cap=tall,ratio=wide ? .93 : .735
+    if(mixed&&!wide&&n>=4){
+      const baseline=run.map(a=>a.b).sort((a,b)=>a-b)[Math.floor(n/2)]
+      const top=t
+      cap=Math.min(heights[0],baseline-top+1)
+      const lowerOnly=cap<tall*.82&&run.some(a=>a.v===tall&&a.u<=tall)&&run.filter(a=>a.t<=top+1).length>=n*.8
+      // A high x-height relative to the capitals favours a larger
+      // cap-to-em ratio. Ignore tall, fused descenders and punctuation.
+      const lower=heights.filter(v=>v<cap*.88&&v>=cap*.55)
+      const highX=lower.length&&lower[Math.floor(lower.length/2)]>=cap*.75
+      ratio=lowerOnly ? .54 : highX ? .735 : .68
+      if(!lowerOnly&&cap<tall*.65)cap=tall
+    }
+    const size=(cap-(mixed&&!wide&&cap>=13 ? .4 : .65))/ratio
+    add(text,[l/w,t/h,(r-l+1)/w,(b-t+1)/h,size/w])
+  }
+}
+
+// Least-squares fit along the longer axis. Only isolated, straight,
+// continuous runs qualify. Reject curves, legends and intersecting axes.
+function fittedWidth(gray,w,h,bg,contrast,l,r,t,b,stack,count){
+  const vert=b-t>r-l,start=vert?t:l,span=vert?b-t:r-l,center=(start+span/2)
+  if(span<48||count<span||count>span*8)return 0
+  let xx=0,xy=0,mx=0,my=0
+  for(let j=0;j<count;j++){
+    const p=stack[j],x=p%w,y=(p/w)|0
+    const a=(vert?y:x)-center,z=vert?x:y
+    xx+=a*a;xy+=a*z;mx+=a;my+=z
+  }
+  const slope=(xy-mx*my/count)/(xx-mx*mx/count),offset=(my-slope*mx)/count
+  if(!Number.isFinite(slope)||Math.abs(slope)>1.05)return 0
+  const radius=count/span*.55+.65
+  for(let j=0;j<count;j++){
+    const p=stack[j],x=p%w,y=(p/w)|0
+    if(Math.abs((vert?x:y)-offset-slope*((vert?y:x)-center))>radius)return 0
+  }
+  let sum=0,n=0,peak=0
+  for(let a=start+2;a<=start+span-2;a+=Math.ceil(span/80)){
+    const mid=offset+slope*(a-center)
+    for(let k=Math.max(0,Math.floor(mid-radius));k<=Math.min((vert?w:h)-1,Math.ceil(mid+radius));k++){
+      const d=Math.abs(gray[vert?a*w+k:k*w+a]-bg)
+      if(d>5)sum+=d
+      peak=Math.max(peak,d)
+    }
+    n++
+  }
+  return sum/(Math.hypot(1,slope)*n*Math.max(1,count>span*2?peak:contrast))
+}
+
 export function scan(data,w,h){
-  const text=[],lines=[],groups=new Map(),n=w*h
+  const text=[],lines=[],glyphs=[],n=w*h
   if(w<8||h<8)return {text,lines}
-  const ink=new Uint8Array(n),stack=new Int32Array(n)
-  let bg=0
+  const gray=new Uint8Array(n),ink=new Uint8Array(n),stack=new Int32Array(n)
+  let bg=0,min=255,max=0
   for(let i=0;i<n;i++){
     const k=i*4,l=(data[k]*77+data[k+1]*150+data[k+2]*29)>>8
-    ink[i]=l
+    gray[i]=l;min=Math.min(l,min);max=Math.max(l,max)
     if(i%w===0||i%w===w-1||i<w||i>=n-w)bg+=l
   }
   bg/=2*(w+h)-4
-  const dark=bg<128,cut=dark?bg+55:bg-55
-  for(let i=0;i<n;i++)ink[i]=Number(dark?ink[i]>cut:ink[i]<cut)
-  let count=0
+  const dark=bg<128,contrast=dark?max-bg:bg-min
+  if(contrast<24)return {text,lines}
+  const threshold=Math.min(55,contrast*.28)
+  for(let i=0;i<n;i++)ink[i]=Number((dark?gray[i]-bg:bg-gray[i])>threshold)
   for(let i=0;i<n;i++){
     if(!ink[i])continue
     let head=0,end=1,l=w,r=0,t=h,b=0
@@ -50,28 +162,32 @@ export function scan(data,w,h){
     }
     const u=r-l+1,v=b-t+1
     if(Math.max(u,v)>=26&&Math.max(u,v)>=12*Math.min(u,v)&&end>.65*u*v){
-      add(lines,[l/w,t/h,u/w,v/h,Math.min(u,v)/w]);continue
+      const width=ruleWidth(gray,w,h,bg,contrast,l,r,t,b)
+      add(lines,[l/w,t/h,u/w,v/h,width/w]);continue
     }
-    if(v<5||v>Math.min(150,h*.26)||u<2||u>v*1.6||u<v*.1||end<.09*u*v||end>.92*u*v)continue
-    if(++count>10000)return {text:[],lines:[],partial:true}
-    const band=Math.round(Math.log2(v)*2),unit=Math.max(2,Math.round(2**(band/2)*.32))
-    const key=band+':'+Math.round(b/unit)
-    if(!groups.has(key))groups.set(key,[])
-    groups.get(key).push({l,r,t,b,v})
-  }
-  for(const group of groups.values()){
-    group.sort((a,b)=>a.l-b.l)
-    for(let i=0;i<group.length;){
-      const first=group[i++];let {l,r,t,b,v}=first,num=1
-      while(i<group.length&&group[i].l-r<=v*1.65){
-        const a=group[i++];r=Math.max(r,a.r);t=Math.min(t,a.t);b=Math.max(b,a.b);v=Math.max(v,a.v);num++
-      }
-      if(num>=3&&r-l>=1.05*v&&b-t<=1.6*v)add(text,[l/w,t/h,(r-l+1)/w,(b-t+1)/h,v/(.72*w)])
+    if(Math.max(u,v)>=49&&Math.min(u,v)>2){
+      const width=fittedWidth(gray,w,h,bg,contrast,l,r,t,b,stack,end)
+      if(width>0){add(lines,[l/w,t/h,u/w,v/h,width/w]);continue}
     }
+    if(v<5||v>Math.min(150,h*.26)||u<2||u>v*3.2||u<v*.1||end<.09*u*v||end>.92*u*v)continue
+    if(glyphs.length>=10000)return {text:[],lines:[],partial:true}
+    glyphs.push({l,r,t,b,u,v,area:end,mid:(t+b)/2})
   }
+  glyphs.sort((a,b)=>a.mid-b.mid)
+  const rows=[]
+  for(const a of glyphs){
+    let row
+    for(let i=rows.length-1;i>=0&&a.mid-rows[i].mid<=a.v*.7;i--){
+      const p=rows[i]
+      if(Math.min(a.v,p.v)>=.52*Math.max(a.v,p.v)&&a.mid-p.mid<=.33*Math.max(a.v,p.v)){row=p;break}
+    }
+    if(!row)rows.push(row={mid:a.mid,v:a.v,items:[]})
+    row.items.push(a)
+  }
+  for(const row of rows)readRow(row.items,text,w,h,gray,bg,threshold)
   return {text,lines,partial:text.length>=limit||lines.length>=limit}
 }
-export function analyze(meta,canvas,opts){
+export function analyze(meta,canvas,opts,sourceAxes=false){
   const a=opts.angle||0,odd=a%2,ratio=odd?meta.h/meta.w:1
   function transform([x,y,u,v,z]){
     for(let k=0;k<a;k++)[x,y,u,v]=[1-y-v,x,v,u]
@@ -83,11 +199,12 @@ export function analyze(meta,canvas,opts){
     const s=Math.min(1,1800/Math.max(canvas.width,canvas.height))
     const w=Math.max(1,Math.round(canvas.width*s)),h=Math.max(1,Math.round(canvas.height*s))
     const tmp=new OffscreenCanvas(w,h),ctx=tmp.getContext('2d',{willReadFrequently:true})
+    ctx.fillStyle='white';ctx.fillRect(0,0,w,h)
     ctx.drawImage(canvas,0,0,w,h)
     const found=scan(ctx.getImageData(0,0,w,h).data,w,h)
     tmp.width=1
-    if(!text.length)text=found.text
-    if(!lines.length)lines=found.lines
+    if(!text.length)text=sourceAxes?found.text.map(transform):found.text
+    if(!lines.length)lines=sourceAxes?found.lines.map(transform):found.lines
     if(found.partial)meta.partial=true
   }
   delete meta.letters;delete meta.strokes

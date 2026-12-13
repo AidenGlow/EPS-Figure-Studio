@@ -262,13 +262,17 @@ async function run({file,index=0,svg,ref,refSvg,fmt,dpi,area=full,shapes=[],zip,
   if(fmt&&w*h>(opts.cap||24e6))throw Error(LARGE)
   const cw=w-2*margin,ch=h-2*margin
   const transparent=fmt&&alpha&&!ref&&['png','webp','tif','tiff'].includes(fmt)
+  // Audit the source bitmap before preview resampling and rotation. A zoom
+  // change should not change the measured font or the position of the label.
+  if(!fmt&&!opts.thumb&&source.bitmap)
+    meta.audit=analyze(meta,source.bitmap,opts,true)
   let canvas=pixels(source,cw,ch,area,m,transparent,opts)
   if(!fmt&&!opts.thumb){
     if(meta.track){
       meta.letters=meta.track.letters;meta.partial=meta.track.partial;meta.emfText=true
       delete meta.track
     }
-    meta.audit=analyze(meta,canvas,opts)
+    meta.audit??=analyze(meta,canvas,opts)
     if(opts.auditOnly){canvas.width=1;return {meta}}
   }
   if(ref) {

@@ -151,6 +151,25 @@ async function run(){
     assert.equal(tif.readUInt32LE(18),1004)
     await p.click('[data-mm=""]')
     await click('clear')
+    // 360 pt wide at 300 DPI. Two different labels and an antialiased rule.
+    const reference=await p.evaluate(()=>{
+      const c=document.createElement('canvas')
+      c.width=1500;c.height=600
+      const g=c.getContext('2d')
+      g.fillStyle='white';g.fillRect(0,0,c.width,c.height)
+      g.scale(300/72,300/72)
+      g.fillStyle='black';g.font='14px Arial';g.fillText('Title',30,30)
+      g.font='8.5px "Times New Roman"';g.fillText('Stress (MPa)',35,70)
+      g.lineWidth=.45;g.beginPath();g.moveTo(35,96.4);g.lineTo(305,96.4);g.stroke()
+      return c.toDataURL().split(',')[1]
+    })
+    await p.setInputFiles('#files',{name:'known.png',mimeType:'image/png',buffer:Buffer.from(reference,'base64')})
+    await ready();await p.fill('#column','127')
+    const values=(await save('png','auditCsv')).toString().trim().split('\n')[1].split('","')
+    assert.ok(Math.abs(Number(values[6])-8.5)<=.5,values.join(' '))
+    assert.ok(Math.abs(Number(values[8])-.45)<=.05,values.join(' '))
+    console.log('PASS mixed-case minimum and thin raster rule at 300 DPI')
+    await click('clear')
     await p.setInputFiles('#files',{name:'plot.emf',mimeType:'image/emf',buffer:plot()})
     await ready()
     const plotInfo=await p.locator('#info').innerText()

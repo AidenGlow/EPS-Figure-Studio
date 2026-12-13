@@ -61,7 +61,19 @@ try {
         $wide.Small.Count -ne 0 -or !$wide.Low -or $single.Low -or [math]::Abs($wide.Size/$single.Size-180/85) -gt .0001) {
         throw 'Raster preflight mismatch'
     }
-    Write-Output 'PASS raster text, lines, width simulation and DPI checks'
+    $actual = $a.Assess(127,7,.3,300)
+    if ([math]::Abs($actual.Size-6) -gt .5 -or [math]::Abs($actual.Stroke-.2) -gt .05) {
+        throw "Incorrect reference dimensions $($actual.Size), $($actual.Stroke)"
+    }
+    $mixed = Join-Path $folder 'mixed.png'
+    & python -c "import sys,pymupdf as p; d=p.open(); page=d.new_page(width=360,height=144); page.insert_text((35,55),'Stress (MPa)',fontsize=8.5,fontname='tiro'); page.draw_line((35,96.4),(305,96.4),width=.45); page.get_pixmap(dpi=300).save(sys.argv[1])" $mixed
+    if ($LASTEXITCODE) { throw 'Failed to generate mixed text' }
+    $mixedReport = $assembly.GetType('EpsReader.Quality').GetMethod('Inspect').Invoke($null,[object[]]@([string]$mixed,$token))
+    $actual = $mixedReport.Audit.Assess(127,7,.3,300)
+    if ([math]::Abs($actual.Size-8.5) -gt .5 -or [math]::Abs($actual.Stroke-.45) -gt .05) {
+        throw "Mixed text or fractional width error $($actual.Size), $($actual.Stroke)"
+    }
+    Write-Output 'PASS known font sizes, fractional rules, width simulation and DPI checks'
 } finally {
     if ([IO.Path]::GetDirectoryName($folder) -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) -and
         [IO.Path]::GetFileName($folder) -match '^reader-test-[0-9a-f]{32}$') {
