@@ -27,7 +27,7 @@ namespace EpsReader
         public string Detail { get; private set; }
         public string Description { get { return Path + (string.IsNullOrEmpty(Detail) ? "" : "\n" + Detail); } }
         public string Subdirectory { get; set; }
-        public ConversionItem(string path, string subdirectory) { Path = path; Subdirectory = subdirectory; State = "待转换"; Detail = ""; }
+        public ConversionItem(string path, string subdirectory) { Path = path; Subdirectory = subdirectory; State = Language.T("待转换","Queued"); Detail = ""; }
         public event PropertyChangedEventHandler PropertyChanged;
         public void Set(string state, string detail)
         {
@@ -112,17 +112,17 @@ namespace EpsReader
                 preset.Click += delegate(object sender, RoutedEventArgs e) { El<TextBox>("WidthMm").Text = (string)((MenuItem)sender).Tag; };
             El<DataGrid>("Queue").SelectionChanged += delegate { Preview(); };
             El<Button>("Add").Click += delegate {
-                var dialog = new OpenFileDialog { Multiselect = true, Title = "选择要转换的文件",
-                    Filter = "支持的图片|" + string.Join(";", Allowed[mode.SelectedIndex].Select(x => "*" + x)) };
+                var dialog = new OpenFileDialog { Multiselect = true, Title = Language.T("选择要转换的文件","Choose files to convert"),
+                    Filter = Language.T("支持的图片|","Supported images|") + string.Join(";", Allowed[mode.SelectedIndex].Select(x => "*" + x)) };
                 if (dialog.ShowDialog(window) == true) AddFiles(dialog.FileNames);
             };
             El<Button>("Clear").Click += delegate { Items.Clear(); summary.Text = ""; Refresh(); };
             El<Button>("AddFolder").Click += delegate {
-                using (var picker = new Forms.FolderBrowserDialog {Description = "选择要加入列表的文件夹"})
+                using (var picker = new Forms.FolderBrowserDialog {Description = Language.T("选择要加入列表的文件夹","Choose a folder to add")})
                     if (picker.ShowDialog(new WindowOwner(window)) == Forms.DialogResult.OK) AddFiles(new[] {picker.SelectedPath});
             };
             El<Button>("Browse").Click += delegate {
-                using (var picker = new Forms.FolderBrowserDialog {Description = "选择转换文件的保存目录", SelectedPath = folder.Text})
+                using (var picker = new Forms.FolderBrowserDialog {Description = Language.T("选择转换文件的保存目录","Choose output folder"), SelectedPath = folder.Text})
                     if (picker.ShowDialog(new WindowOwner(window)) == Forms.DialogResult.OK) folder.Text = picker.SelectedPath;
             };
             El<Button>("Start").Click += delegate { Run(false); };
@@ -155,7 +155,7 @@ namespace EpsReader
             changing = true;
             format.ItemsSource = Labels[mode.SelectedIndex];
             format.SelectedIndex = 0;
-            DpiOptions.Populate(dpi, DpiKey, Exporting ? null : "沿用原图");
+            DpiOptions.Populate(dpi, DpiKey, Exporting ? null : Language.T("沿用原图","Original size"));
             El<DataGrid>("Queue").ItemsSource = Items;
             if (Items.Count > 0) El<DataGrid>("Queue").SelectedIndex = 0;
             changing = false; LayoutChanged();
@@ -172,16 +172,16 @@ namespace EpsReader
             dpi.Visibility = PhysicalSize ? Visibility.Collapsed : Visibility.Visible;
             El<TextBlock>("SizeMode").Visibility = PhysicalSize ? Visibility.Visible : Visibility.Collapsed;
             string codec = ImageOutput.Codec(Extension);
-            El<TextBlock>("Hint").Text = codec == "jpg" ? "JPG 和 JPEG 编码相同，均为有损压缩，透明处铺白。多页取首页。保留细节可选 TIFF 或 PNG。" :
-                codec == "emf" || codec == "wmf" ? "输出为含位图的 Windows 图元文件，透明处铺白。文档按 DPI 渲染，不保留可编辑的矢量路径。" :
-                codec == "gif" ? "仅输出静态 GIF，最多 256 色，透明处铺白。多页或动画只取第一张。" :
-                codec == "webp" ? "输出静态 WebP，采用无损压缩。多页或动画只取第一张。" :
-                Extension == "epsi" ? "输出含单色预览的 EPSI 文件，文档尽量保留矢量路径。多页取首页。" :
-                codec == "tif" ? "TIF 和 TIFF 均使用无损压缩。文档按 DPI 栅格化，多页取首页。位图未设目标宽度时保留原像素尺寸。" :
-                Exporting ? (PhysicalSize ? "按物理尺寸输出，尽量保留矢量路径。位图按原像素嵌入，不会自动转为矢量路径。多页取首页。" :
-                "支持混合格式和裁白边。位图未设宽度时保留原始像素。多页文件取首页。") : mode.SelectedIndex == 1 ?
-                "支持位图、PDF 和 SVG。位图保留原始像素，文档取首页。" :
-                "支持 PNG、JPEG、TIFF、BMP、GIF、静态 WebP、EMF、WMF 互转。多帧取首帧。";
+            El<TextBlock>("Hint").Text = codec == "jpg" ? Language.T("JPG 和 JPEG 编码相同，均为有损压缩，透明处铺白。多页取首页。保留细节可选 TIFF 或 PNG。","JPG and JPEG use lossy compression. Transparent areas become white. First page only. Use PNG or TIFF for lossless output.") :
+                codec == "emf" || codec == "wmf" ? Language.T("输出为含位图的 Windows 图元文件，透明处铺白。文档按 DPI 渲染，不保留可编辑的矢量路径。","Windows metafile with embedded pixels on white. Document paths are rasterized at the chosen DPI.") :
+                codec == "gif" ? Language.T("仅输出静态 GIF，最多 256 色，透明处铺白。多页或动画只取第一张。","Static GIF with up to 256 colors on white. First frame only.") :
+                codec == "webp" ? Language.T("输出静态 WebP，采用无损压缩。多页或动画只取第一张。","Lossless static WebP. First frame only.") :
+                Extension == "epsi" ? Language.T("输出含单色预览的 EPSI 文件，文档尽量保留矢量路径。多页取首页。","EPSI with a monochrome preview. Retains supported vectors on page one.") :
+                codec == "tif" ? Language.T("TIF 和 TIFF 均使用无损压缩。文档按 DPI 栅格化，多页取首页。位图未设目标宽度时保留原像素尺寸。","Lossless TIFF. Documents use the chosen DPI and first page. Leave width blank to keep original pixels.") :
+                Exporting ? (PhysicalSize ? Language.T("按物理尺寸输出，尽量保留矢量路径。位图按原像素嵌入，不会自动转为矢量路径。多页取首页。","Preserves physical size and supported vector paths on page one. Bitmaps remain embedded at native resolution.") :
+                Language.T("支持混合格式和裁白边。位图未设宽度时保留原始像素。多页文件取首页。","Mix formats and trim margins. Blank width preserves original pixels. First page only.")) : mode.SelectedIndex == 1 ?
+                Language.T("支持位图、PDF 和 SVG。位图保留原始像素，文档取首页。","Bitmaps, PDF and SVG. Original bitmap pixels and first page only.") :
+                Language.T("支持 PNG、JPEG、TIFF、BMP、GIF、静态 WebP、EMF、WMF 互转。多帧取首帧。","Convert PNG, JPEG, TIFF, BMP, GIF, static WebP, EMF and WMF. First frame only.");
             Preview();
         }
 
@@ -190,7 +190,7 @@ namespace EpsReader
             if (optional && string.IsNullOrWhiteSpace(text)) return 0;
             double n;
             if (!double.TryParse(text, out n) || double.IsNaN(n) || double.IsInfinity(n) || n < 0 || (optional && n == 0))
-                throw new InvalidDataException("请输入有效的" + label + "（毫米）。");
+                throw new InvalidDataException(Language.T("请输入有效的","Enter a valid ") + label + Language.T("（毫米）。"," (mm)."));
             return n;
         }
 
@@ -198,8 +198,8 @@ namespace EpsReader
         {
             bool trim = Exporting && El<CheckBox>("Trim").IsChecked == true;
             return new ExportOptions {Extension = Extension, Dpi = PhysicalSize ? 0 : DpiOptions.Value(dpi), Trim = trim,
-                WidthMm = Millimeters(El<TextBox>("WidthMm").Text, "目标宽度", true),
-                MarginMm = trim ? Millimeters(El<TextBox>("MarginMm").Text, "四周留白", false) : 0,
+                WidthMm = Millimeters(El<TextBox>("WidthMm").Text, Language.T("目标宽度","target width"), true),
+                MarginMm = trim ? Millimeters(El<TextBox>("MarginMm").Text, Language.T("四周留白","margin"), false) : 0,
                 Transparent = Exporting && Extension == "png" && El<CheckBox>("Transparent").IsChecked == true};
         }
 
@@ -212,9 +212,9 @@ namespace EpsReader
             var item = El<DataGrid>("Queue").SelectedItem as ConversionItem;
             var description = El<TextBlock>("Dimensions");
             El<Image>("Thumbnail").Source = null; El<Rectangle>("CropBox").Visibility = Visibility.Collapsed;
-            if (item == null) { description.Text = "选中文件查看导出尺寸"; return; }
+            if (item == null) { description.Text = Language.T("选中文件查看导出尺寸","Select a file to preview dimensions"); return; }
             var job = previewJob = new CancellationTokenSource(); var token = job.Token;
-            description.Text = "正在计算尺寸…";
+            description.Text = Language.T("正在计算尺寸…","Calculating size…");
             try
             {
                 var options = Options();
@@ -250,12 +250,12 @@ namespace EpsReader
         void Refresh()
         {
             bool idle = active == null;
-            El<TextBlock>("Count").Text = "文件列表（" + Items.Count + "）";
+            El<TextBlock>("Count").Text = Language.T("文件列表（","Files (") + Items.Count + Language.T("）",")");
             El<TextBlock>("Empty").Visibility = Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             El<FrameworkElement>("Options").IsEnabled = El<FrameworkElement>("Destination").IsEnabled = El<FrameworkElement>("LayoutOptions").IsEnabled = idle;
             El<Button>("Add").IsEnabled = El<Button>("AddFolder").IsEnabled = idle;
             El<CheckBox>("Recursive").IsEnabled = El<CheckBox>("Preserve").IsEnabled = idle;
-            El<Button>("Retry").IsEnabled = idle && Items.Any(i => i.State == "失败");
+            El<Button>("Retry").IsEnabled = idle && Items.Any(i => i.State == Language.T("失败","Failed"));
             El<Button>("Start").IsEnabled = El<Button>("Clear").IsEnabled = idle && Items.Count > 0;
             El<Button>("Cancel").Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
             El<Button>("Cancel").IsEnabled = !idle && !active.IsCancellationRequested;
@@ -308,7 +308,7 @@ namespace EpsReader
             {
                 if (paths.Length > 20 || paths.Any(Directory.Exists))
                 {
-                    active = scan; Refresh(); summary.Text = "正在读取文件夹…"; await Task.Run(scanFiles, scan.Token);
+                    active = scan; Refresh(); summary.Text = Language.T("正在读取文件夹…","Reading folder…"); await Task.Run(scanFiles, scan.Token);
                 }
                 else scanFiles();
                 scan.Token.ThrowIfCancellationRequested();
@@ -322,9 +322,9 @@ namespace EpsReader
                     if (item.Subdirectory.Length == 0 && folderLocations.TryGetValue(item.Path, out rel)) item.Subdirectory = rel;
                 }
                 if (El<DataGrid>("Queue").SelectedIndex < 0 && Items.Count != 0) El<DataGrid>("Queue").SelectedIndex = 0;
-                summary.Text = ignored > 0 ? "已略过 " + ignored + " 个不支持或无法读取的项目。" : "";
+                summary.Text = ignored > 0 ? Language.T("已略过 ","Skipped ") + ignored + Language.T(" 个不支持或无法读取的项目。"," unsupported or unreadable items.") : "";
             }
-            catch (OperationCanceledException) { summary.Text = "已取消添加文件夹。"; }
+            catch (OperationCanceledException) { summary.Text = Language.T("已取消添加文件夹。","Folder import cancelled."); }
             catch (Exception ex) { summary.Text = ex.Message; }
             finally
             {
@@ -335,7 +335,7 @@ namespace EpsReader
 
         void Stop()
         {
-            if (active != null) { active.Cancel(); El<Button>("Cancel").IsEnabled = false; summary.Text = "正在取消…"; }
+            if (active != null) { active.Cancel(); El<Button>("Cancel").IsEnabled = false; summary.Text = Language.T("正在取消…","Cancelling…"); }
         }
 
         async void Run(bool failedOnly)
@@ -344,17 +344,17 @@ namespace EpsReader
             string destination; ExportOptions options;
             try
             {
-                if (!Path.IsPathRooted(folder.Text.Trim())) throw new IOException("请选择完整的输出目录。");
+                if (!Path.IsPathRooted(folder.Text.Trim())) throw new IOException(Language.T("请选择完整的输出目录。","Choose an absolute output path."));
                 options = Options();
                 destination = Path.GetFullPath(folder.Text.Trim()); Directory.CreateDirectory(destination);
             }
             catch (Exception ex) { summary.Text = ex.Message; return; }
-            var pendingItems = Items.Where(i => !failedOnly || i.State == "失败").ToList();
+            var pendingItems = Items.Where(i => !failedOnly || i.State == Language.T("失败","Failed")).ToList();
             bool preserve = El<CheckBox>("Preserve").IsChecked == true;
             var tokenSource = active = new CancellationTokenSource();
             var token = tokenSource.Token;
             int success = 0, failed = 0;
-            foreach (var item in pendingItems) item.Set("待转换", "");
+            foreach (var item in pendingItems) item.Set(Language.T("待转换","Queued"), "");
             progress.Maximum = pendingItems.Count; progress.Value = 0; progress.Visibility = Visibility.Visible;
             Refresh();
             try
@@ -362,11 +362,22 @@ namespace EpsReader
                 int cursor = 0;
                 var queue = pendingItems.GroupBy(i => Path.Combine(preserve ? i.Subdirectory : "", Path.GetFileNameWithoutExtension(i.Path)),
                     StringComparer.OrdinalIgnoreCase).ToList();
-                bool parallel = Environment.ProcessorCount >= 4 && options.Dpi <= 600 && queue.Count > 1;
+                // Avoid overlapping two large decodes or two high-resolution page buffers.
+                bool parallel = !PreviewCache.LowMemory && Environment.ProcessorCount >= 4 &&
+                    options.Dpi <= 600 && options.WidthMm*options.Dpi/25.4 <= 4200 && queue.Count > 1;
+                if (parallel) parallel = await Task.Run(() => {
+                    foreach(var item in pendingItems) {
+                        if(token.IsCancellationRequested)return false;
+                        try { if(new FileInfo(item.Path).Length > 8*1024*1024)return false; }
+                        catch(IOException){return false;}
+                        catch(UnauthorizedAccessException){return false;}
+                    }
+                    return !PreviewCache.LowMemory;
+                });
                 int running = 0;
                 Action report = delegate {
-                    summary.Text = (parallel ? "并行转换" : "逐个转换") + " · 运行中 " + running +
-                        " · 已完成 " + (success + failed) + " / " + pendingItems.Count;
+                    summary.Text = (parallel ? Language.T("并行转换","Parallel") : Language.T("逐个转换","Sequential")) + Language.T(" · 运行中 "," · Active ") + running +
+                        Language.T(" · 已完成 "," · Completed ") + (success + failed) + " / " + pendingItems.Count;
                 };
                 // UI continuations own the cursor and counters. Same-name items keep their original order.
                 Func<Task> worker = async delegate
@@ -376,16 +387,16 @@ namespace EpsReader
                         foreach (var item in queue[cursor++])
                         {
                             if (token.IsCancellationRequested) return;
-                            item.Set("转换中", "");
+                            item.Set(Language.T("转换中","Converting"), "");
                             running++; report();
                             try
                             {
                                 string outputFolder = preserve ? Path.Combine(destination, item.Subdirectory) : destination;
                                 string path = await Task.Run(() => ImageConversion.ConvertWithOptions(item.Path, outputFolder, options, token), token);
-                                item.Set("成功", path); success++;
+                                item.Set(Language.T("成功","Done"), path); success++;
                             }
-                            catch (OperationCanceledException) { item.Set("已取消", ""); return; }
-                            catch (Exception ex) { item.Set("失败", ex.Message); failed++; }
+                            catch (OperationCanceledException) { item.Set(Language.T("已取消","Cancelled"), ""); return; }
+                            catch (Exception ex) { item.Set(Language.T("失败","Failed"), ex.Message); failed++; }
                             finally { running--; report(); }
                             progress.Value = success + failed;
                         }
@@ -394,8 +405,8 @@ namespace EpsReader
                 if (parallel) await Task.WhenAll(worker(), worker());
                 else await worker();
                 if (token.IsCancellationRequested)
-                    foreach (var pending in pendingItems.Where(i => i.State == "待转换")) pending.Set("已取消", "");
-                summary.Text = (token.IsCancellationRequested ? "已取消" : "转换完成") + " · 成功 " + success + "，失败 " + failed;
+                    foreach (var pending in pendingItems.Where(i => i.State == Language.T("待转换","Queued"))) pending.Set(Language.T("已取消","Cancelled"), "");
+                summary.Text = (token.IsCancellationRequested ? Language.T("已取消","Cancelled") : Language.T("转换完成","Finished")) + Language.T(" · 成功 "," · Successful ") + success + Language.T("，失败 ",", failed ") + failed;
             }
             finally
             {

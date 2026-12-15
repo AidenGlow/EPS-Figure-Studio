@@ -1,4 +1,6 @@
 import {assess,csvRow} from './audit.js'
+import {alternative,exactFace} from './eps-fonts.js'
+import {DetailLayer} from './viewport.js'
 // SPDX-License-Identifier: AGPL-3.0-only
 import {settings,offline,limits,read,write,PreviewCache} from './session.js'
 import {svgPDF,metafile} from './bridge.js'
@@ -8,17 +10,24 @@ import {formats,ext,dimensions,previewScale,marks,full,layout} from './graphics.
 const $=id=>document.getElementById(id)
 const view=$('view'), image=$('image'), overlay=$('marks'), mode=$('mode'), compare=$('compare')
 const documents=new Map(),paths=new WeakMap()
+const substitutions=new WeakMap()
+const recoveryInfo=new WeakMap(),approvedFonts=new WeakMap()
+let repaired=new WeakMap()
+let fontFiles=[],fontIndex=0,matching=false
 let pdfBytes=0,latest=null
 function release(){
   documents.clear();pdfBytes=0;latest=null;cache.clear()
 }
-function remember(input,blob){
-  if(!input||documents.has(input)||limits().low||ext(input)!=='eps')return
+function remember(input,blob,replacements,info){
+  if(!input||documents.has(input)||limits().low||ext(input)!=='eps'||blob.size>16*1048576)return
   while(documents.size>=4||pdfBytes+blob.size>16*1048576){
     const key=documents.keys().next().value
     pdfBytes-=documents.get(key).size;documents.delete(key)
   }
-  documents.set(input,new File([blob],'render.pdf',{type:'application/pdf'}));pdfBytes+=blob.size
+  const pdf=new File([blob],'render.pdf',{type:'application/pdf'})
+  if(replacements?.length)substitutions.set(pdf,replacements)
+  if(info)recoveryInfo.set(pdf,info)
+  documents.set(input,pdf);pdfBytes+=blob.size
 }
 const entries=[], urls=new Set(),cache=new PreviewCache(),handles=new WeakMap()
 let edits=[],state={},serial=0,background,autoTimer,where=-1,failed=[],directory=null,detailDpi=150
@@ -28,6 +37,17 @@ const item=()=>entries[current]
 let current=0,page=0,meta=null,task=null,toast,drag,scale=1,x=0,y=0,autoFit=true
 const file=()=>entries[current]?.file
 const ref=()=>entries[Number(compare.value)]?.file
+function tileable(){
+  return file()&&['eps','pdf'].includes(ext(file()))&&!ref()
+}
+const detail=new DetailLayer($('tiles'),$('detailStatus'),()=>{
+  if(!meta||task||!tileable()||!meta.vector)return
+  const original=file()
+  return {x,y,w:image.width*scale,h:image.height*scale,vw:view.clientWidth,vh:view.clientHeight,
+    low:limits().low,base:image.width*72/meta.w,ptW:meta.w,ptH:meta.h,cap:number('resolution'),visual:visual(),
+    source:{file:documents.get(original)||original,index:page,epsMode:$('epsMode').value,fontFiles,
+      approved:approvedFonts.get(original),epsInfo:repaired.get(original)||recoveryInfo.get(documents.get(original))}}
+},(...args)=>trAudit(...args))
 const clamp=n=>Math.min(1,Math.max(0,n))
 const mm=pt=>(pt*25.4/72).toFixed(2)
 const error=s=>{throw new Error(s)}
@@ -76,7 +96,12 @@ function message(text='',busy=false) {
   if(text&&!busy) toast=setTimeout(()=>message(),6500)
 }
 function controls(){
-  for(const key of ['topSave','turn','flip','vertical','submit','save','copy','fit','minus','plus','mode']) $(key).disabled=!meta||!!task
+  $('matchFonts').disabled=!!task||matching
+  $('alternatives').disabled=!!task||matching
+  $('epsMode').disabled=!!task
+  $('chooseFonts').disabled=!!task
+  $('clearFonts').disabled=!!task||(!fontFiles.length&&!entries.some(e=>approvedFonts.has(e.file)))
+  for(const key of ['readMode','markMode','pairMode','actual','disk','topSave','turn','flip','vertical','submit','save','copy','fit','minus','plus','mode']) $(key).disabled=!meta||!!task
   $('copy').disabled ||= !navigator.clipboard?.write || !window.ClipboardItem
   $('retry').disabled=!!task||!failed.length
   $('bar').hidden=!entries.length
@@ -90,10 +115,12 @@ function controls(){
   $('page').textContent=(page+1)+' / '+(meta?.pages||'–')
 }
 function cancel() {
+  detail.reset()
   background?.abort();clearTimeout(autoTimer)
   const old=task
   task=null
   old?.abort()
+  if(old&&!meta&&!$('paper').hidden)blank()
   drag=null
   message()
   controls()
@@ -114,11 +141,11 @@ async function action(label,fn) {
     const msg=await fn(ctrl.signal)
     if(task===ctrl) message(msg)
   } catch(e) {
-    if(task===ctrl) message('处理失败 · '+(e.message||'请检查文件格式').slice(0,200))
+    if(task===ctrl) message(e.name==='AbortError'?'已取消':'处理失败 · '+(e.message||'请检查文件格式').slice(0,200))
   } finally {
     clearTimeout(timer)
     ctrl.signal.removeEventListener('progress',active)
-    if(task===ctrl){task=null;controls();thumbnails()}
+    if(task===ctrl){task=null;controls();thumbnails();if(meta&&tileable())detail.schedule()}
   }
 }
 function localURL(blob) {
@@ -158,20 +185,34 @@ async function decodeSVG(file,dpi,preview,signal,audit=false) {
     signal.removeEventListener('abort',abort);abort();revoke(url)
   }
 }
-async function job(opts,signal,prefix='') {
+async function job(opts,signal,prefix='',sink=null) {
   signal.throwIfAborted()
   opts.opts??={}
   const sourceFile=opts.file
+  opts.approved=approvedFonts.get(opts.file)
+  opts.refApproved=approvedFonts.get(opts.ref)
+  opts.epsInfo??=repaired.get(opts.file)
+  opts.refInfo=repaired.get(opts.ref)
+  opts.epsMode=$('epsMode').value
+  const outline=opts.epsMode==='outline'&&['pdf','eps','epsi','epsf','svg'].includes(opts.fmt)
   async function prepare(f){
-    if(documents.has(f))return documents.get(f)
+    if(!outline&&!opts.epsInfo?.checkBlank&&documents.has(f))return documents.get(f)
     if(!f)return
     if(['wmf','emf'].includes(ext(f)))return metafile(f)
-    if(ext(f)==='svg'&&['eps','epsf','epsi','pdf','svg'].includes(opts.fmt)&&!opts.ref&&!opts.shapes?.length&&!opts.opts.angle&&!opts.opts.fx&&!opts.opts.fy&&(!opts.opts.vision||opts.opts.vision==='original'))
+    if(ext(f)==='svg'&&['eps','epsf','epsi','pdf','svg'].includes(opts.fmt)&&!opts.ref&&!opts.shapes?.length&&(!opts.opts.vision||opts.opts.vision==='original'))
       return svgPDF(f)
     return f
   }
   opts.file=await prepare(opts.file)
-  opts.ref=await prepare(opts.ref)
+  const originalRef=opts.ref
+  opts.ref=await prepare(originalRef)
+  if(originalRef&&opts.ref!==originalRef)opts.refInfo=recoveryInfo.get(opts.ref)
+  if(sourceFile&&documents.get(sourceFile)===opts.file){
+    opts.opts={...opts.opts,epsPage:true}
+    opts.cachedSubstitutions=substitutions.get(opts.file)
+    opts.epsInfo=recoveryInfo.get(opts.file)
+  }
+  if([opts.file,opts.ref].some(f=>f&&ext(f)==='eps'))opts.fontFiles=fontFiles
   signal.throwIfAborted()
   opts.svg=await decodeSVG(opts.file,opts.dpi,!opts.fmt,signal,!opts.fmt&&!opts.opts.thumb)
   opts.refSvg=await decodeSVG(opts.ref,opts.dpi,!opts.fmt,signal)
@@ -189,8 +230,31 @@ async function job(opts,signal,prefix='') {
       watchdog()
       worker.onerror=e=>reject(Error(e.message||'渲染组件加载失败，请刷新页面'))
       worker.onmessage=({data})=>{
+        if(data.part){
+          watchdog()
+          sink.write(data.part).then(()=>{if(!signal.aborted)worker.postMessage(true)},reject)
+          return
+        }
+        if(data.overview){
+          const b=data.overview
+          try{
+            if(!signal.aborted&&!meta&&opts.quickPreview){
+              image.width=b.width;image.height=b.height
+              image.getContext('2d').drawImage(b,0,0)
+              const factor=Math.max(.01,Math.min((view.clientWidth-36)/b.width,(view.clientHeight-36)/b.height))
+              Object.assign($('paper').style,{width:b.width+'px',height:b.height+'px',
+                transform:'translate('+((view.clientWidth-b.width*factor)/2)+'px,'+((view.clientHeight-b.height*factor)/2)+'px) scale('+factor+')'})
+              $('paper').hidden=false
+              $('hint').textContent=trAudit('正在细化预览…','Refining preview…')
+            }
+          }finally{b.close()}
+          return
+        }
         if(data.engine){watchdog();signal.dispatchEvent(new Event('progress'))}
-        if(data.pdf){if(!signal.aborted)remember(sourceFile,data.pdf);return}
+        if(data.pdf){
+          if(!signal.aborted&&!opts.ref&&!opts.epsInfo?.checkBlank)remember(sourceFile,data.pdf,data.substitutions,data.epsInfo)
+          return
+        }
         if(data.text){if(!opts.opts.thumb&&!opts.opts.quiet)message(prefix+data.text,true)}
         else if(data.error) reject(Error(data.error))
         else resolve(data)
@@ -219,7 +283,7 @@ function closeEntry(i){
   if(reference===removed)where=-1
   controls()
   if(busy||reference===removed)preview('',true)
-  else thumbnails()
+  else{thumbnails();if(meta&&tileable())detail.schedule()}
 }
 function closeButton(i,file){
   const button=document.createElement('button')
@@ -230,7 +294,12 @@ function closeButton(i,file){
   return button
 }
 function list(reveal=true) {
-  $('bar').hidden=!entries.length
+  $('bar').hidden=$('tasks').hidden=!entries.length
+  if(!entries.length)delete $('work').dataset.manual
+  if(!$('work').dataset.manual&&$('dock').value!=='left')
+    $('work').classList.toggle('fold',innerWidth<=1000&&entries.length===1)
+  compare.hidden=entries.length<2
+  if(!entries.length){focusView(false);foldPanels(false)}
   $('tabs').replaceChildren()
   $('count').textContent=entries.length
   $('work').hidden=!entries.length;$('start').hidden=!!entries.length
@@ -274,6 +343,7 @@ function reset() {
 $('clear').onclick=reset
 window.addEventListener('pagehide',reset)
 function blank(){
+  detail.reset()
   meta=null;focusMark=null;showRisk=false;refreshAudit()
   $('findings').replaceChildren()
   $('paper').hidden=true
@@ -282,16 +352,20 @@ function blank(){
   $('estimate').textContent=$('details').textContent=''
   controls()
 }
+function fileLimit(f){
+  return (ext(f)==='eps'&&!limits().low?96:50)*1048576
+}
 function add(files){
   const start=entries.length
   for(const f of files){
     if(entries.length===40)break
-    if(!f.name.includes('.')||!formats.some(fmt=>fmt.toLowerCase()===ext(f))||f.size>50*1024**2)continue
+    if(!f.name.includes('.')||!formats.some(fmt=>fmt.toLowerCase()===ext(f))||f.size>fileLimit(f))continue
     if(!checked('recursive')&&(paths.get(f)||f.webkitRelativePath)?.split('/').length>2)continue
     entries.push({file:f,id:++serial,handle:handles.get(f),pages:new Map()})
   }
   const count=entries.length-start
-  if(!count)return message('未添加图片，请检查格式、大小（50 MiB）和数量（40 个）')
+  if(!count)return message(trAudit('未添加图片，请检查格式、大小和数量（最多 40 个）。','No files added. Check format, size and count (40 max).')+
+    (limits().low?' 50 MiB':trAudit(' EPS 96 MiB，其他 50 MiB',' EPS 96 MiB, others 50 MiB')))
   failed=[]
   select(start,0,count<files.length?'已跳过 '+(files.length-count)+' 个不支持或超限的文件':'')
 }
@@ -350,14 +424,14 @@ function optionsForExport(){
 }
 function visual(){
   return {angle:state.angle,fx:state.fx,fy:state.fy,vision:$('vision').value,
-    equal:checked('equal'),highlight:checked('diff'),mix:number('blend')/100}
+    threshold:number('tolerance'),equal:checked('equal'),highlight:checked('diff'),mix:number('blend')/100}
 }
 function preview(msg='',preserve=false) {
   const target=item(),reference=ref(),old=image.width
   if(!target)return
   clearTimeout(blendTimer);glass.hidden=true
   const dpi=number('resolution')||detailDpi
-  const opts={...visual(),budget:limits().budget}
+  const opts={...visual(),budget:tileable()?(limits().low?700000:1300000):limits().budget}
   const key=JSON.stringify([target.id,page,dpi,entries[number('compare')]?.id,opts])
   const cached=cache.get(key)
   $('pair').hidden=!reference
@@ -365,10 +439,25 @@ function preview(msg='',preserve=false) {
   $('name').textContent=file().name
   return action('本地渲染中…',async signal=>{
     try{
-      const result=cached||await job({file:file(),index:page,dpi,ref:reference,opts},signal)
+      const original=file()
+      const quickPreview=!!(tileable()&&!meta&&!opts.angle&&!opts.fx&&!opts.fy&&opts.vision==='original')
+      let result=cached||await job({file:original,index:page,dpi,ref:reference,opts,quickPreview},signal)
+      if(!cached&&!signal.aborted&&!reference&&ext(original)==='eps'&&result.meta.blank&&result.meta.declared&&!repaired.has(original)){
+        // The first worker is gone. Only accept a second render if its ink
+        // was entirely outside the declared box and it is now visible.
+        try{
+          const retry=await job({file:original,dpi,opts,epsInfo:{checkBlank:result.meta.declared}},signal)
+          if(!signal.aborted&&!retry.meta.blank&&retry.meta.autoBox){
+            result.bitmap.close();result=retry
+            repaired.set(original,{autoRecovered:true,autoBox:retry.meta.autoBox})
+            if(documents.has(original)){pdfBytes-=documents.get(original).size;documents.delete(original)}
+            target.thumb=null;latest=null;cache.clear()
+          }else retry.bitmap.close()
+        }catch{/* Keep the original preview and diagnostic on a failed probe. */}
+      }
       if(signal.aborted){if(!cached)result.bitmap.close();return}
       const b=result.bitmap
-      meta=result.meta;focusMark=null;refreshAudit()
+      meta=result.meta;focusMark=null;fontIndex=0;refreshAudit()
       image.width=overlay.width=b.width;image.height=overlay.height=b.height
       image.getContext('2d').drawImage(b,0,0)
       if(!cached&&!cache.put(key,result))b.close()
@@ -379,7 +468,7 @@ function preview(msg='',preserve=false) {
       $('where').textContent=meta.boxes?.length||0
       return msg
     } finally {
-      if(!signal.aborted&&!meta)$('hint').textContent='未生成预览，点击文件可重试'
+      if(!signal.aborted&&!meta){blank();$('hint').textContent='未生成预览，点击文件可重试'}
     }
   })
 }
@@ -393,7 +482,7 @@ function setThumb(entry,b){
 }
 async function thumbnails(){
   background?.abort()
-  if(task||$('work').classList.contains('fold')||document.hidden)return
+  if(task||$('work').matches('.fold,.panelsOff')||document.body.classList.contains('focused')||document.hidden)return
   const ctrl=background=new AbortController()
   for(const entry of entries){
     if(entry.thumb||entry.broken)continue
@@ -419,6 +508,7 @@ function refreshAudit(){
   $('auditCsv').disabled=!!task||!settings
   $('risk').disabled=!auditResult
   $('locate').disabled=!auditResult?.first
+  $('locateFont').hidden=!meta?.fontRegions?.length
   $('risk').setAttribute('aria-pressed',String(showRisk))
   $('risk').textContent=showRisk?trAudit('取消高亮','Hide risks'):trAudit('高亮风险','Highlight')
   const box=$('auditResult'),r=auditResult
@@ -428,7 +518,7 @@ function refreshAudit(){
     trAudit('最小字号 ','Smallest ')+value(r.size,a.estimatedText)+' · '+trAudit('红框 ','Red ')+r.small.length,
     trAudit('最细线宽 ','Thinnest ')+value(r.stroke,a.estimatedLine)+' · '+trAudit('橙框 ','Orange ')+r.fine.length,
     r.density==null?trAudit('位图 DPI 未知或不适用','Raster DPI unknown or N/A'):(r.low?'⚠ ':'')+Math.round(r.density)+' DPI',
-    (a.partial?trAudit('仅部分区域。','Partial. '):'')+trAudit('估算及未检出项请人工复核','Verify estimates and unknowns')
+    (r.reviewSize?trAudit('字号估值接近阈值，请复核。','Font estimate near limit. '):'')+(a.partial?trAudit('仅部分区域。','Partial. '):'')+trAudit('估算及未检出项请人工复核','Verify estimates and unknowns')
   ].join('\n')
 }
 function paintAudit(ctx){
@@ -449,8 +539,10 @@ function paintAudit(ctx){
   ctx.restore()
 }
 $('risk').onclick=()=>{focusMark=null;showRisk=!showRisk;refreshAudit();paint()}
-$('locate').onclick=()=>{
-  focusMark=auditResult.first
+$('locate').onclick=()=>focusAudit(auditResult.first)
+$('locateFont').onclick=()=>focusAudit(meta.fontRegions[fontIndex++%meta.fontRegions.length])
+function focusAudit(mark){
+  focusMark=mark
   const [l,t,w,h]=focusMark
   autoFit=false
   scale=Math.max(scale,Math.min(16,view.clientWidth*.75/(Math.max(.01,w)*image.width),view.clientHeight*.35/(Math.max(.01,h)*image.height)))
@@ -495,15 +587,21 @@ function report() {
     dt.textContent=title;dd.textContent=value;$('info').append(dt,dd)
   }
   row('文件',ext(file()).toUpperCase()+' · '+(file().size/1024).toFixed(1)+' KiB')
-  row(vector?'页面尺寸':'原始像素',vector?mm(w)+' × '+mm(h)+' mm':w+' × '+h+' px')
+  row(diff!=null?trAudit('比较画布','Comparison grid'):vector?'页面尺寸':'原始像素',vector?mm(w)+' × '+mm(h)+' mm':w+' × '+h+' px')
   if(previewDpi)row('实际预览',previewDpi.toFixed(1)+' DPI')
-  if(images!=null)row('位图对象',images+' 个')
+  if(images!=null)row('位图对象',String(images)+trAudit(' 个',''))
   if(Number.isFinite(res))row('最低位图分辨率','约 '+Math.round(res)+' DPI')
-  if(Number.isFinite(small))row('最小字号','约 '+small.toFixed(1)+' pt')
+  if(Number.isFinite(small))row(trAudit('对象最小字号','Min object font'),'约 '+small.toFixed(1)+' pt')
   if(fonts)row('解析字体',fonts)
+  if(meta.renderHint)row('渲染提示',meta.renderHint)
+  if(meta.autoRecovered)row('渲染提示',trAudit('EPS 边界缺失或内容在画布外，已自动重算，请核对留白。','Missing or misplaced EPS bounds recovered. Check margins.'))
+  if(meta.protectedOrigin)row('渲染提示',trAudit('已保留 EPS 重置坐标前的画布原点。','Preserved EPS origin across coordinate reset.'))
+  if(meta.substitutions?.some(s=>/math|symbol|stix|mt-?extra|^cm(?:sy|mi|ex|r|bx)|euler|msam|msbm/i.test(s.split(' → ')[0])))
+    row('渲染提示',trAudit('公式字体已被替换，请先匹配原字体并核对符号和上下标，再转曲或投稿。','Math font substituted. Match the original and check symbols and scripts before outlining or submission.'))
+  if(meta.substitutions?.length)row('EPS 字体替换',meta.substitutions.join(' · ')+trAudit('（请核对公式，可在设置中补充字体）',' (Check equations. Add fonts in Settings.)'))
   if(meta.colors)row('色彩',meta.colors+(meta.depth?' · '+meta.depth+' bit':''))
   if(meta.floating)row('浮点预览','0–1 线性灰阶，超出范围按有限值拉伸')
-  if(meta.density)row('文件 DPI',meta.density.toFixed(1))
+  if(meta.density)row(diff!=null?trAudit('比较 DPI','Comparison DPI'):'文件 DPI',meta.density.toFixed(1))
   if(meta.coverage!=null)row('位图覆盖',meta.coverage.toFixed(1)+'%')
   if(meta.missing)row('未嵌入或未知',meta.missing.join(', ')||'无')
   if(Number.isFinite(meta.line))row('最细描边',meta.line.toFixed(2)+' pt')
@@ -516,7 +614,7 @@ function report() {
     const factor=vector?25.4/72:1
     row('白边 左上右下',[l*w,t*h,(1-l-u)*w,(1-t-v)*h].map(n=>Math.max(0,n*factor).toFixed(1)).join(' / ')+(vector?' mm':' px'))
   }
-  if(diff!=null)row('预览差异',(diff*100).toFixed(2)+'%')
+  if(diff!=null)row('预览差异',(diff*100).toFixed(2)+'% · '+meta.changed+' px · '+image.width+' × '+image.height)
 }
 function preflight(){
   const {w,vector,res,line,small,missing}=meta
@@ -530,13 +628,17 @@ function preflight(){
   if(Number.isFinite(effective))warn((effective<number('minDpi')?'⚠ ':'✓ ')+'有效分辨率 '+Math.round(effective)+' DPI')
   if(number('dpi')<number('minDpi'))warn('⚠ 导出 DPI 低于目标')
   if(missing?.length)warn('⚠ 请核对字体嵌入')
-  if(Number.isFinite(small)&&small*factor<number('minPt'))warn('⚠ 排版后字号过小')
+  const auditWidth=target>0?target/fraction:vector?w*25.4/72:w*25.4/number('dpi')
+  const audit=meta.audit&&assess(meta.audit,auditWidth,number('minPt'),number('minLine'),number('minDpi'))
+  if(audit?.small.length||Number.isFinite(small)&&small*factor<number('minPt'))warn('⚠ 排版后字号过小')
+  if(audit?.reviewSize)warn(trAudit('字号估值接近阈值，请复核。','Font estimate near limit. Please verify.'))
   if(Number.isFinite(line)&&line*factor<number('minLine'))warn('⚠ 排版后线宽过细')
   if(!Number.isFinite(small)||!Number.isFinite(line)||!missing)warn('部分文字、嵌入或线宽需人工核对')
   if(!box.children.length)warn('已测项目未发现异常')
   if(vector)warn('以可解析对象为准，转换可能替换字体')
 }
 function transform(){
+  if(meta&&!task&&tileable())detail.schedule()
   const style=$('paper').style
   style.width=image.width+'px';style.height=image.height+'px'
   style.transform='translate('+x+'px,'+y+'px) scale('+scale+')'
@@ -550,7 +652,7 @@ function fit(){
   x=(view.clientWidth-image.width*scale)/2;y=(view.clientHeight-image.height*scale)/2
   transform()
 }
-new ResizeObserver(()=>{if(autoFit)fit()}).observe(view)
+new ResizeObserver(()=>{if(autoFit)fit();else if(meta&&tileable())detail.schedule()}).observe(view)
 function zoom(k,u=view.clientWidth/2,v=view.clientHeight/2){
   if(!meta)return
   autoFit=false
@@ -560,7 +662,7 @@ function zoom(k,u=view.clientWidth/2,v=view.clientHeight/2){
 }
 function autoDetail(){
   clearTimeout(autoTimer)
-  if(number('resolution')||!meta?.vector||task||image.width*image.height>=limits().budget*.98)return
+  if(tileable()||number('resolution')||!meta?.vector||task||image.width*image.height>=limits().budget*.98)return
   const need=meta.previewDpi*scale*devicePixelRatio
   const next=dpiOptions.find(v=>v>=need)||1200
   if(next>detailDpi)autoTimer=setTimeout(()=>{
@@ -574,7 +676,8 @@ view.addEventListener('wheel',e=>{
   if(!meta)return
   e.preventDefault()
   const rect=view.getBoundingClientRect()
-  zoom(e.deltaY>0?1/1.15:1.15,e.clientX-rect.left,e.clientY-rect.top)
+  const step=e.ctrlKey?1.04:1.15
+  zoom(e.deltaY>0?1/step:step,e.clientX-rect.left,e.clientY-rect.top)
 },{passive:false})
 function point(e){
   const r=image.getBoundingClientRect()
@@ -591,6 +694,7 @@ function paint() {
   $('annotation').hidden=mode.value!=='text'
   overlay.style.filter=$('vision').value==='gray'?'grayscale(1)':''
   if(!meta)return
+  updateMode()
   view.classList.toggle('draw',mode.value!=='pan')
   const ctx=overlay.getContext('2d')
   ctx.clearRect(0,0,image.width,image.height)
@@ -654,6 +758,57 @@ view.onpointerup=e=>{
   }
 }
 view.onpointercancel=()=>{drag=null;paint()}
+function focusView(enabled){
+  document.body.classList.toggle('focused',enabled)
+  $('focusMode').setAttribute('aria-pressed',String(enabled))
+  if(enabled)background?.abort()
+  else if(entries.length)thumbnails()
+}
+function foldPanels(enabled){
+  $('work').classList.toggle('panelsOff',enabled)
+  $('sidebars').setAttribute('aria-pressed',String(enabled))
+  if(enabled)background?.abort()
+  else if(entries.length)thumbnails()
+}
+function updateMode(){
+  const marking=!['pan','crop'].includes(mode.value)
+  $('ink').hidden=!marking
+  $('undo').hidden=!marking&&!edits.length
+  $('readMode').setAttribute('aria-pressed',String(!marking&&!ref()))
+  $('markMode').setAttribute('aria-pressed',String(marking))
+  $('pairMode').setAttribute('aria-pressed',String(!!ref()))
+}
+$('actual').onclick=()=>zoom(1/scale)
+$('focusMode').onclick=()=>focusView(!document.body.classList.contains('focused'))
+$('sidebars').onclick=()=>foldPanels(!$('work').classList.contains('panelsOff'))
+$('readMode').onclick=()=>{
+  mode.value='pan'
+  if(ref()){compare.value='-1';compare.dispatchEvent(new Event('change'))}
+  else paint()
+}
+$('markMode').onclick=()=>{mode.value='arrow';paint();mode.focus()}
+$('pairMode').onclick=()=>{
+  if(entries.length<2){
+    const input=$('files')
+    function finish(){
+      input.removeEventListener('change',choose)
+      input.removeEventListener('cancel',finish)
+    }
+    function choose(){
+      finish()
+      if(entries.length>1){compare.value='0';compare.dispatchEvent(new Event('change'))}
+    }
+    input.addEventListener('change',choose)
+    input.addEventListener('cancel',finish)
+    input.click();return
+  }
+  compare.selectedIndex=ref()?0:1;compare.dispatchEvent(new Event('change'))
+}
+$('convertMode').onclick=()=>{
+  foldPanels(false)
+  $('exportPanel').scrollIntoView({block:'start'})
+  $('format').focus({preventScroll:true})
+}
 mode.onchange=paint
 $('undo').onclick=()=>{edits.pop();paint();controls()}
 function moved([l,t,w,h],dx,dy){
@@ -665,14 +820,24 @@ function options(){
   const fmt=$('format').value,dpi=number('dpi'),opts=optionsForExport()
   preflight()
   const docOut=['pdf','svg','eps','epsf','epsi'].includes(fmt)
-  const vector=docOut&&meta.vector&&!['emf','wmf'].includes(ext(file()))&&!ref()&&!shapes().length&&!state.angle&&!state.fx&&!state.fy&&$('vision').value==='original'
-  let region=area()
+  const vector=docOut&&meta.vector&&!['emf','wmf'].includes(ext(file()))&&!ref()&&!shapes().length&&$('vision').value==='original'
+  let region=area(),advice=''
   if(opts.trim&&region===full&&meta.bounds)region=meta.bounds
   try{
     const {w,h}=layout(meta,dpi,region,opts)
+    if(!vector&&w*h>opts.cap){
+      const supported=['png','tif','tiff'].includes(fmt)&&!ref()&&!shapes().length&&
+        !state.angle&&!state.fx&&!state.fy&&!opts.pad&&$('vision').value==='original'
+      const max=limits().low?48e6:120e6
+      advice=!supported||Math.max(w,h)>16384||w*h>max?trAudit('超出常规预算，请减小尺寸。','Reduce output size.'):
+        w*h>opts.cap*2?trAudit('请直接保存到文件或降低 DPI。','Save directly or reduce DPI.'):
+        trAudit('大图分带输出。','Banded export. ')
+      if(supported&&meta.vector)advice+=trAudit('矢量边缘的抗锯齿可能略有差异。','Vector antialiasing may vary slightly.')
+    }
+    $('disk').title=w*h>opts.cap?trAudit('大图分带导出，矢量边缘的抗锯齿可能略有差异','Large image bands may slightly affect vector antialiasing'):trAudit('直接保存到所选文件','Save directly to a chosen file')
     $('estimate').textContent=(opts.trim?'≈ ':'')+(w*25.4/dpi).toFixed(1)+' × '+(h*25.4/dpi).toFixed(1)+' mm'+(vector?'':' · '+w+' × '+h+' px')
   }catch(e){$('estimate').textContent=e.message}
-  $('details').textContent=(vector?'尽量保留矢量内容。':docOut?'内嵌位图。':'')+
+  $('details').textContent=advice+(vector?'尽量保留矢量内容。':docOut?'内嵌位图。':'')+
     (['jpeg','jpg'].includes(fmt)||fmt==='webp'&&!opts.lossless?'有损压缩。':'')+
     (fmt==='gif'?'最多 256 色。':'')+(['gif','webp'].includes(fmt)?'不写入 DPI。':'')+
     (['emf','wmf'].includes(fmt)?'图元内嵌位图。':'')+
@@ -693,20 +858,43 @@ function download(bytes,name) {
   link.href=url;link.download=name;link.click()
   setTimeout(()=>revoke(url),15000)
 }
-async function single(fmt,signal) {
+async function single(fmt,signal,sink=null,stream=false) {
   const opts={file:file(),index:page,dpi:number('dpi'),fmt,ref:ref(),area:area(),shapes:shapes(),opts:{...optionsForExport(),...visual(),sourcePixels:meta.vector?0:meta.w*meta.h}}
   const key=JSON.stringify([item().id,entries[number('compare')]?.id,opts])
-  if(latest?.key===key)return latest.data
-  const data=await job(opts,signal)
+  if(!sink&&latest?.key===key)return latest.data
+  if(stream)opts.opts.stream=sink?'disk':'blob'
+  // Visible pixels live on #image. Discard only repeatable preview buffers.
+  if(stream&&!opts.opts.trim&&!['pdf','svg','eps','epsf','epsi'].includes(fmt)){
+    const {w,h}=layout(meta,opts.dpi,opts.area,opts.opts)
+    if(limits().low||w*h>=4e6){cache.clear();latest=null}
+  }
+  const data=await job(opts,signal,'',sink)
+  if(data.stats)return data
   if(!signal.aborted&&data.bytes.length<=8*1048576&&!limits().low)latest={key,data}
   return data
 }
+$('disk').hidden=!window.showSaveFilePicker
+$('disk').onclick=()=>action('正在保存…',async signal=>{
+  const fmt=$('format').value
+  const handle=await showSaveFilePicker({suggestedName:filename(file(),fmt,ref()?'差异_':area()!==full?'选区_':'')})
+  signal.throwIfAborted()
+  const sink=await handle.createWritable()
+  try{
+    const {bytes,stats}=await single(fmt,signal,sink,true)
+    signal.throwIfAborted()
+    if(bytes)await sink.write(bytes)
+    signal.throwIfAborted()
+    await sink.close()
+    record(fmt)
+    return stats?'已保存 · '+stats.bands+' 个条带':'已保存'
+  }catch(e){await sink.abort().catch(()=>{});throw e}
+})
 $('topSave').onclick=()=>$('save').click()
 $('save').onclick=()=>action('正在导出…',async signal=>{
   const fmt=$('format').value
-  const {bytes}=await single(fmt,signal)
+  const {bytes,blob}=await single(fmt,signal,null,true)
   signal.throwIfAborted()
-  download(bytes,filename(file(),fmt,ref()?'差异_':area()!==full?'选区_':''))
+  download(blob||bytes,filename(file(),fmt,ref()?'差异_':area()!==full?'选区_':''))
   return '已生成文件，请查看浏览器下载'
 })
 $('copy').onclick=()=>action('正在复制…',async signal=>{
@@ -747,8 +935,14 @@ function dock(){
   if(side!=='float'){panel.style.left=panel.style.top=''}
 }
 $('dock').onchange=dock;dock()
-$('toggleReport').onclick=()=>{$('report').hidden=!$('report').hidden;dock();paint()}
+$('toggleReport').onclick=()=>{
+  const hidden=$('work').matches('.panelsOff')||$('report').hidden||($('work').matches('.fold')&&$('dock').value==='left')
+  foldPanels(false);$('report').hidden=!hidden;dock();paint()
+  if(hidden)$('report').scrollIntoView({block:'nearest'})
+}
 $('gallery').onclick=()=>{
+  $('work').dataset.manual='1'
+  if($('work').matches('.panelsOff')){foldPanels(false);$('work').classList.add('fold')}
   $('work').classList.toggle('fold')
   if($('work').classList.contains('fold'))background?.abort()
   else thumbnails()
@@ -776,7 +970,7 @@ $('grip').onpointerdown=e=>{
 $('grip').ondblclick=()=>{$('work').style.removeProperty('--left');$('work').style.removeProperty('--right')}
 function memory(){
   const l=limits()
-  $('memoryInfo').textContent='预览缓存 '+Math.round(cache.used/1048576)+' / '+l.cache+' MiB · PDF '+(pdfBytes/1048576).toFixed(1)+' MiB · '+(l.parallel?2:1)+' × Worker · '+l.cap/1e6+' MP'
+  $('memoryInfo').textContent='预览缓存 '+Math.round(cache.used/1048576)+' / '+l.cache+' MiB · PDF '+(pdfBytes/1048576).toFixed(1)+' MiB · '+trAudit('分块 ','Tiles ')+(detail.used/1048576).toFixed(1)+' / '+(l.low?8:24)+' MiB · '+l.cap/1e6+' MP'
 }
 $('prefs').addEventListener('click',memory)
 $('memory').onchange=()=>{release();memory();if(meta)preview()}
@@ -802,7 +996,7 @@ function rotate(kind){
 $('turn').onclick=()=>rotate('angle')
 $('flip').onclick=()=>rotate('fx')
 $('vertical').onclick=()=>rotate('fy')
-for(const key of ['diff','equal'])$(key).onchange=()=>preview('',true)
+for(const key of ['diff','equal','tolerance'])$(key).onchange=()=>preview('',true)
 let blendTimer
 $('blend').oninput=()=>{
   $('diff').checked=false;clearTimeout(blendTimer)
@@ -831,7 +1025,10 @@ function magnify(e){
   glass.hidden=false
   glass.style.left=e.clientX-r.left-108+'px';glass.style.top=e.clientY-r.top-108+'px'
   ctx.fillStyle='white';ctx.fillRect(0,0,216,216)
-  for(const c of [image,overlay])ctx.drawImage(c,u*image.width-span/2,v*image.height-span/2,span,span,0,0,216,216)
+  const draw=c=>ctx.drawImage(c,u*image.width-span/2,v*image.height-span/2,span,span,0,0,216,216)
+  draw(image)
+  detail.drawLens(ctx,u,v,span/image.width,span/image.height)
+  draw(overlay)
 }
 view.addEventListener('pointermove',e=>{pointer=e;magnify(e)})
 view.onpointerleave=()=>{pointer=null;glass.hidden=true}
@@ -840,9 +1037,13 @@ window.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]')||e.target.matches('input,textarea'))return
   const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey
   if(ctrl&&k==='o'){e.preventDefault();$(e.shiftKey?'folder':'files').click();return}
+  if(entries.length&&(k==='f11'||(k==='escape'&&document.body.classList.contains('focused')))){
+    e.preventDefault();if(!e.repeat)$('focusMode').click();return
+  }
   if(!meta||task)return
+  if(k==='b'&&e.altKey){e.preventDefault();$('sidebars').click();return}
   if(k==='shift'&&pointer){magnify({clientX:pointer.clientX,clientY:pointer.clientY,shiftKey:true});return}
-  const shortcuts={s:'save',z:'undo','0':'fit','+':'plus','=':'plus','-':'minus',c:'copy'}
+  const shortcuts={s:'save',z:'undo','0':'fit','1':'actual','+':'plus','=':'plus','-':'minus',c:'copy'}
   if(ctrl&&shortcuts[k]&&!(k==='c'&&String(getSelection()))){e.preventDefault();$(shortcuts[k]).click();return}
   if(k==='escape'){
     if(drag)drag=null
@@ -885,16 +1086,102 @@ async function reload(force=false,replacement){
   try{
     const fresh=replacement||await entry.handle.getFile()
     if(entry!==item()||task&&!force||!force&&fresh.lastModified===entry.file.lastModified&&fresh.size===entry.file.size)return
-    if(fresh.name!==entry.file.name||fresh.size>50*1024**2)error('请选择同名文件，且不超过 50 MiB')
+    if(fresh.name!==entry.file.name||fresh.size>fileLimit(fresh))error(trAudit('请选择同名文件，上限 ','Select a file with the same name, max ')+fileLimit(fresh)/1048576+' MiB')
     entry.file=fresh;entry.thumb=null;entry.broken=false;entry.id=++serial
     release();list();preview('已刷新',true)
   }catch(e){if(force)message(e.message)}
   finally{checking=false}
 }
 $('refresh').onclick=()=>reload(true)
+$('epsMode').onchange=refreshEps
+function suggestions(){
+  return [...new Set((meta?.substitutions||[]).map(s=>s.split(' → ')[0]).filter(alternative))]
+}
+function showSuggestions(){
+  const active=approvedFonts.get(file()),names=active||suggestions()
+  $('alternatives').hidden=$('alternativeHint').hidden=!names.length
+  $('alternatives').textContent=active?trAudit('撤销近似替代','Undo fallback'):trAudit('对此文件使用建议字体','Use suggested fonts for this file')
+  $('alternativeHint').textContent=trAudit('近似替代可能改变字宽，请优先匹配原字体。','Approximate widths. Try matching originals first. ')+names.map(n=>n+' → '+alternative(n)).join(' · ')
+}
+$('prefs').addEventListener('click',showSuggestions)
+$('alternatives').onclick=()=>{
+  if(!file()||task||matching)return
+  if(approvedFonts.has(file()))approvedFonts.delete(file())
+  else if(suggestions().length)approvedFonts.set(file(),suggestions())
+  showSuggestions()
+  refreshEps()
+}
+$('matchFonts').onclick=async()=>{
+  const result=$('matchResult'),source=file(),before=fontFiles
+  const need=new Set((meta?.substitutions||[]).map(s=>s.split(' → ')[0]))
+  if(!need.size)return result.textContent=trAudit('未检测到当前图片的字体替换。','No reported font substitutions.')
+  if(!window.queryLocalFonts)return result.textContent=trAudit('浏览器不支持本机字体匹配，请手动选择 TTF。','Local fonts unavailable. Select TTF files manually.')
+  result.textContent=''
+  matching=true;controls()
+  try{
+    const fonts=await window.queryLocalFonts()
+    const files=[...before]
+    let total=files.reduce((n,f)=>n+f.size,0)
+    for(const font of fonts){
+      if(!need.has(font.postscriptName)||files.length>=12)continue
+      let blob
+      try{blob=await exactFace(await font.blob(),font.postscriptName,16*1048576-total)}catch{continue}
+      if(!blob)continue
+      files.push(blob);total+=blob.size;need.delete(font.postscriptName)
+    }
+    if(file()!==source||fontFiles!==before||task)return
+    if(files.length>before.length){
+      const added=new Set((meta.substitutions||[]).map(s=>s.split(' → ')[0]).filter(n=>!need.has(n)))
+      for(const entry of entries){
+        const left=approvedFonts.get(entry.file)?.filter(n=>!added.has(n))
+        if(left?.length)approvedFonts.set(entry.file,left)
+        else approvedFonts.delete(entry.file)
+      }
+      setFonts(files,true)
+    }
+    result.textContent=trAudit('已新增匹配字体 ','Matched fonts added ')+(files.length-before.length)
+  }catch{result.textContent=trAudit('未能读取本机字体，可手动选择 TTF。','Could not read local fonts. Select TTF files manually.')}
+  finally{matching=false;controls()}
+}
+$('chooseFonts').onclick=()=>$('fontFiles').click()
+$('clearFonts').onclick=()=>setFonts([])
+$('fontFiles').onchange=async e=>{
+  const files=[...e.target.files]
+  e.target.value=''
+  if(!files.length)return
+  try{
+    if(files.length>12||files.reduce((size,f)=>size+f.size,0)>16*1048576)throw Error()
+    for(const f of files){
+      if(f.size<12||new DataView(await f.slice(0,4).arrayBuffer()).getUint32(0)!==0x10000)throw Error()
+    }
+    setFonts(files)
+  }catch{$('fontHint').textContent='请选择标准 TTF 字体，最多 12 个，合计不超过 16 MiB。'}
+}
+function setFonts(files,keepAlternatives=false){
+  if(!keepAlternatives)for(const entry of entries)approvedFonts.delete(entry.file)
+  fontFiles=files
+  $('alternatives').hidden=$('alternativeHint').hidden=true
+  $('matchResult').textContent=''
+  $('fontCount').textContent=files.length
+  $('clearFonts').disabled=!files.length
+  $('fontHint').textContent='仅本页有效，按字体内部名称匹配。请选择允许嵌入的可信字体，最多 12 个，共 16 MiB。'
+  refreshEps()
+}
+function refreshEps(){
+  repaired=new WeakMap()
+  if(!entries.some(e=>ext(e.file)==='eps'))return
+  cancel();release()
+  for(const entry of entries)if(ext(entry.file)==='eps'){
+    entry.thumb=null;entry.broken=false;entry.id=++serial
+  }
+  list(false);preview('',true)
+}
 $('reopen').onchange=e=>{if(e.target.files.length)reload(true,e.target.files[0]);e.target.value=''}
 setInterval(()=>{if(!document.hidden&&checked('watch')&&item()?.handle)reload()},2000)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)background?.abort();else thumbnails()})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){background?.abort();detail.reset();release()}
+  else{thumbnails();if(meta&&tileable())detail.schedule()}
+})
 
 function safePath(task,fmt){
   const parents=(paths.get(task.file)||task.file.webkitRelativePath)?.split('/').slice(0,-1)||[]
@@ -902,7 +1189,7 @@ function safePath(task,fmt){
   const dir=checked('foldersTree')&&safe.length?safe.join('/')+'/':''
   return dir+filename(task.file,fmt,String(task.n+1).padStart(3,'0')+'_')
 }
-async function saveTo(dir,path,bytes,signal){
+async function openDestination(dir,path,signal){
   const parts=path.split('/'),name=parts.pop()
   for(const segment of parts)dir=await dir.getDirectoryHandle(segment,{create:true})
   // Never silently replace an existing export.
@@ -911,11 +1198,31 @@ async function saveTo(dir,path,bytes,signal){
     try{await dir.getFileHandle(unique);continue}catch(e){if(e.name!=='NotFoundError')throw e}
     signal.throwIfAborted()
     const handle=await dir.getFileHandle(unique,{create:true})
-    const stream=await handle.createWritable()
-    try{await stream.write(bytes);signal.throwIfAborted();await stream.close();return}
-    catch(e){await stream.abort().catch(()=>{});throw e}
+    return await handle.createWritable()
   }
   error('同名文件过多')
+}
+async function saveJob(dir,path,params,signal){
+  // Lazily create the destination on first output. Keep the collision policy.
+  let target,opening
+  const sink={async write(bytes){
+    signal.throwIfAborted()
+    opening??=openDestination(dir,path,signal)
+    target??=await opening
+    signal.throwIfAborted()
+    await target.write(bytes)
+  }}
+  try{
+    params.opts.stream='disk'
+    const {bytes}=await job(params,signal,'',sink)
+    if(bytes)await sink.write(bytes)
+    signal.throwIfAborted()
+    await target.close()
+  }catch(e){
+    if(opening&&!target)target=await opening.catch(()=>null)
+    if(target)await target.abort().catch(()=>{})
+    throw e
+  }
 }
 $('outdir').onclick=async()=>{
   if(directory){directory=null;$('outdir').textContent='选择输出目录';$('batch').textContent='批量导出 ZIP';return}
@@ -929,7 +1236,7 @@ $('outdir').onclick=async()=>{
 function batch(tasks,split=false){
   const fmt=$('format').value,dpi=number('dpi'),opts=optionsForExport(),dir=split?null:directory
   const low=limits().low
-  const concurrency=limits().parallel&&dpi<=600&&(!opts.width||opts.width*dpi/25.4<=4200)&&tasks.every(t=>t.file.size<=8*1024**2)&&!tasks.some(t=>['svg','eps','tiff','tif'].includes(ext(t.file)))?2:1
+  const concurrency=!dir&&limits().parallel&&dpi<=600&&(!opts.width||opts.width*dpi/25.4<=4200)&&tasks.every(t=>t.file.size<=8*1024**2)&&!tasks.some(t=>['svg','eps','tiff','tif'].includes(ext(t.file)))?2:1
   $('progress').replaceChildren()
   $('progress').parentElement.open=true
   const rows=tasks.map(t=>{
@@ -938,6 +1245,7 @@ function batch(tasks,split=false){
   })
   failed=[]
   return action('开始批量处理…',async signal=>{
+    cache.clear();latest=null
     const zip=Object.create(null),pending=new Set(tasks)
     let cursor=0,size=0,done=0
     async function next(){
@@ -947,10 +1255,11 @@ function batch(tasks,split=false){
         rows[i].textContent=name+' · …'
         message((done+1)+' / '+tasks.length+' · '+concurrency+' × Worker',true)
         try{
-          const {bytes}=await job({file:t.file,index:t.index||0,fmt,dpi,opts:{...opts,quiet:true}},signal)
-          signal.throwIfAborted()
-          if(dir)await saveTo(dir,name,bytes,signal)
+          const params={file:t.file,index:t.index||0,fmt,dpi,opts:{...opts,quiet:true}}
+          if(dir)await saveJob(dir,name,params,signal)
           else{
+            const {bytes}=await job(params,signal)
+            signal.throwIfAborted()
             if(size+bytes.length>(low?50:100)*1048576)error('ZIP 容量已满，请分批或直接写入目录')
             size+=bytes.length;zip[name]=bytes
           }
@@ -1012,4 +1321,4 @@ $('sheet').onclick=()=>{
   })
 }
 language(launch.get('lang'))
-$('lang').addEventListener('click',refreshAudit)
+$('lang').addEventListener('click',()=>{refreshAudit();if(meta){report();paint()}})

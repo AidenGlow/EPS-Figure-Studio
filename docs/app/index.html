@@ -36,6 +36,13 @@
 <body>
 <header>
   <a class="brand" href="../"><img src="./icon-192.png" alt="" width="31" height="31">科研图阅</a><span class="tag">网页版</span>
+  <div id="tasks" hidden role="group" aria-label="工作区">
+    <button id="readMode" aria-pressed="true">阅读</button>
+    <button id="markMode" aria-pressed="false">标注</button>
+    <button id="pairMode" aria-pressed="false">对比</button>
+    <button id="convertMode" aria-controls="exportPanel">转换</button>
+    <button id="more">拼版与拆分</button>
+  </div>
   <div class="grow"></div>
   <button id="install" class="plain">准备离线资源…</button>
   <button id="prefs">设置</button>
@@ -73,7 +80,7 @@
   <button id="gallery">缩略图</button><button id="back">‹</button><button id="forward">›</button>
   <div id="tabs"></div>
   <button id="refresh">刷新</button><button id="lens">放大镜</button>
-  <button id="more">拼版与拆分</button><button id="toggleReport">体检</button>
+  <button id="toggleReport">体检</button><button id="sidebars" aria-pressed="false" title="收起或恢复侧栏（Alt+B）">侧栏</button>
 </nav>
 <main id="work" hidden>
   <aside class="panel library">
@@ -84,19 +91,26 @@
   <section class="viewer panel">
     <div class="tools">
       <button id="minus" aria-label="缩小">−</button><output id="scale">100%</output><button id="plus" aria-label="放大">＋</button>
-      <button id="fit">适应</button>
+      <button id="fit" title="适应窗口（Ctrl+0）">适应</button>
+      <button id="actual" title="预览原像素（Ctrl+1）">1:1</button>
       <select id="mode" aria-label="画布工具"><option value="pan">移动</option><option value="crop">框选导出</option><option value="measure">测距</option><option value="box">矩形标注</option><option value="arrow">箭头标注</option><option value="text">文字标注</option></select>
       <input id="ink" type="color" value="#e6234b" aria-label="标注颜色"><input id="annotation" hidden placeholder="输入文字后点图" maxlength="120"><button id="undo" disabled>撤销</button>
       <select id="compare" aria-label="差异对比"></select>
+      <button id="focusMode" title="专注模式（F11），Esc 返回" aria-pressed="false">专注</button>
     </div>
     <div class="tools" id="pair" hidden>
       <label><input type="checkbox" id="diff" checked>高亮</label>
       <input id="blend" type="range" value="50" aria-label="叠加比例">
-      <label><input id="equal" type="checkbox" checked>等宽</label>
+      <label><input id="equal" type="checkbox">等宽</label>
+      <select id="tolerance" aria-label="差异阈值">
+        <option value="0">精确比较</option><option value="10">视觉比较 · 10</option>
+        <option value="30">视觉比较 · 30</option><option value="50">视觉比较 · 50</option>
+      </select>
       <button id="before">上一处</button><output id="where"></output><button id="after">下一处</button>
     </div>
     <div id="view">
-      <div id="paper" hidden><canvas id="image"></canvas><canvas id="marks"></canvas></div>
+      <div id="paper" hidden><canvas id="image"></canvas><div id="tiles" aria-hidden="true"></div><canvas id="marks"></canvas></div>
+      <output id="detailStatus" hidden></output>
       <canvas hidden id="glass" width="216" height="216"></canvas><div id="hint"></div>
     </div>
     <div class="tools bottom">
@@ -113,6 +127,7 @@
         <div class="row"><label>栏宽 mm<input id="column" type="number" min="1" max="5000" step="any" value="85"></label><button data-column="85">85</button><button data-column="180">180</button></div>
         <div id="auditResult" aria-live="polite"></div>
         <div class="row"><button id="locate">定位最小字号</button><button id="risk" aria-pressed="false">高亮风险</button></div>
+        <button id="locateFont" hidden>定位替换字体</button>
       </section>
       <details id="preflight"><summary>期刊阈值与导出检查</summary><ul id="findings"></ul>
         <label>最低 DPI<input type="number" id="minDpi" min="1" max="2400" value="300"></label>
@@ -121,7 +136,7 @@
         <p>自定义参考值，非期刊官方标准。缺失信息须人工核对。</p>
       </details><dl id="info"></dl><button id="copyReport">复制报告</button>
     </section>
-    <section class="panel">
+    <section id="exportPanel" class="panel">
       <div class="row"><h2>转换与导出</h2><button id="topSave" class="blue">导出</button></div>
       <label>输出格式<select id="format"></select></label>
       <label>导出 DPI<select id="dpi"></select></label>
@@ -137,6 +152,7 @@
       </details>
       <p id="estimate"></p><p id="details"></p>
       <button id="save" class="blue">导出当前图片</button>
+      <button id="disk" hidden title="大图直接写入所选文件，减少下载缓存">直接保存到文件…</button>
       <button id="copy">复制为 PNG</button>
       <button id="submit">一键投稿 TIFF</button>
       <button id="batch">批量导出 ZIP</button>
@@ -158,8 +174,24 @@
   <p>自动刷新仅适用于授权关联的文件，普通打开可用刷新重新选择。</p>
   <label><input id="recursive" checked type="checkbox">读入子目录</label>
   <label>内存策略<select id="memory"><option value="auto">自动</option><option value="low">节省内存</option></select></label>
+  <label>EPS · v1.12.1<select id="epsMode">
+    <option value="standard">标准 · 保留文字</option>
+    <option value="outline">公式转曲 · EPS 矢量导出</option>
+    <option value="recover">兼容修复 · 重算图像边界</option>
+  </select></label>
+  <p>本页所有 EPS 生效。转曲前请先核对替换字体，转曲后文字无法编辑。兼容修复会改变留白。</p>
+  <div class="row">
+    <span>EPS 补充字体</span><output id="fontCount">0</output>
+    <input type="file" hidden multiple accept=".ttf" id="fontFiles">
+    <button id="chooseFonts">选择 TTF…</button><button id="clearFonts" disabled>清除字体</button>
+  </div>
+  <p id="fontHint" role="status">仅本页有效，按字体内部名称匹配。请选择允许嵌入的可信字体，最多 12 个，共 16 MiB。</p>
+  <button id="matchFonts">匹配当前 EPS 的本机字体</button>
+  <p id="alternativeHint" hidden></p>
+  <button id="alternatives" hidden></button>
+  <p id="matchResult" role="status"></p>
   <p id="memoryInfo"></p><p id="offline"></p>
-  <button id="updates">检查网页更新</button>
+  <p>自动检查网页更新，关闭所有工作台后启用新版。</p><button id="updates">检查网页更新</button>
   <details><summary>处理记录 · 仅保存参数</summary><ol id="history"></ol><button id="forget">清除记录</button></details>
 </dialog>
 <dialog id="compose">
@@ -177,7 +209,7 @@
   <p>图片和文件名不会上传。转换在本机浏览器内完成，网页不持久保存图片。清空或离开页面会终止任务并释放引用。你主动保存的下载和剪贴板内容由系统管理。</p>
   <p>滚轮缩放，拖动平移，双击适应窗口。选择框选、测距或标注后拖动画布。再打开一张图可对比，可用滑块叠加或高亮差异。编辑仅在当前会话保留。</p>
   <p>PDF 可以翻页，TIFF 和动图取首帧。画布编辑输出为 8 位，JPEG 有损，GIF 限 256 色。字体替代、透明度和色彩可能影响结果。复杂图元和超大图片请用 Windows 版。</p>
-  <p>最多 40 个文件，每个 50 MiB。栅格导出上限 2400 万像素，ZIP 内容合计上限 100 MiB。预览根据设备限制像素，实际 DPI 见体检栏。PDF、EPS 的矢量裁切可能保留框外对象，请勿用于遮盖敏感内容。</p>
+  <p>最多 40 个文件。EPS 上限 96 MiB，其他格式或节省内存模式为 50 MiB。常规栅格导出上限 2400 万像素。简单 PNG / TIFF 分带导出可达 4800 万像素，直接写入可达 1.2 亿像素，单边上限 16384。大图的矢量边缘抗锯齿可能略有差异，ZIP 内容合计上限 100 MiB。预览根据设备限制像素，实际 DPI 见体检栏。PDF、EPS 的矢量裁切可能保留框外对象，请勿用于遮盖敏感内容。</p>
   <p>Ctrl + O 打开，Ctrl + S 保存，Ctrl + C 复制，Ctrl + Z 撤销，Ctrl + 0 适应。Shift 临时放大。方向键微调选区，按住 Shift 每次移动 10 像素。Page Up / Down 翻图。</p>
   <p>© 2026 AidenGlow。可按 AGPLv3 修改和再分发，不提供担保。<a href="https://github.com/AidenGlow/EPS-Reader/tree/main/docs/app" target="_blank" rel="noopener">完整源码、依赖及许可 ↗</a> · <a href="./LICENSE">AGPLv3</a></p>
 </dialog>

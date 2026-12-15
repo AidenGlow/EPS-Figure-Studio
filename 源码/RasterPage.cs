@@ -183,11 +183,12 @@ namespace EpsReader
             catch { Dispose(); throw; }
         }
 
-        public static Int32Rect MeasureInk(BitmapSource bitmap, CancellationToken token)
+        public static Int32Rect MeasureInk(BitmapSource bitmap, CancellationToken token, Action<long> darkPixels = null)
         {
             var image = new FormatConvertedBitmap(bitmap, PixelFormats.Pbgra32, null, 0);
             int w = image.PixelWidth, h = image.PixelHeight;
             int left = w, top = h, right = -1, bottom = -1;
+            long dark = 0;
             int stride = checked(w * 4);
             var block = new byte[checked(stride * Math.Min(32, h))];
             for (int start = 0; start < h; start += 32)
@@ -201,10 +202,12 @@ namespace EpsReader
                     int i = row * stride + x * 4;
                     // Distance from white after compositing on a white background.
                     if (block[i + 3] - Math.Min(block[i], Math.Min(block[i + 1], block[i + 2])) < 10) continue;
+                    if (darkPixels != null && block[i+3] > 245 && block[i] < 24 && block[i+1] < 24 && block[i+2] < 24) dark++;
                     left = Math.Min(left, x); top = Math.Min(top, start + row);
                     right = Math.Max(right, x); bottom = start + row;
                 }
             }
+            if (darkPixels != null) darkPixels(dark);
             return right < 0 ? Int32Rect.Empty : new Int32Rect(left, top, right - left + 1, bottom - top + 1);
         }
 
@@ -301,6 +304,15 @@ namespace EpsReader
             }
             if (options.NativePixels && padX == 0 && padY == 0 && plan.PixelsX == crop.PixelWidth && plan.PixelsY == crop.PixelHeight
                 && SaveNative(crop, dx, dy, path, ext, token)) return;
+            if (options.NativePixels && padX == 0 && padY == 0 && (long)plan.PixelsX*plan.PixelsY >= 4000000
+                && (plan.PixelsX != crop.PixelWidth || plan.PixelsY != crop.PixelHeight))
+            {
+                ExportLayout.CheckRaster(plan.PixelsX,plan.PixelsY);
+                var scaled = new TransformedBitmap(crop,new ScaleTransform((double)plan.PixelsX/crop.PixelWidth,
+                    (double)plan.PixelsY/crop.PixelHeight));
+                if (scaled.PixelWidth == plan.PixelsX && scaled.PixelHeight == plan.PixelsY &&
+                    StripExport.TrySave(new FormatConvertedBitmap(scaled,PixelFormats.Bgra32,null,0),dx,dy,path,ext,token))return;
+            }
             var pixels = Pixels(crop, plan.PixelsX, plan.PixelsY, dx, dy, options.Opaque, token,
                 padX, padY, options.Transparent && ext == "png");
             Encode(path, pixels, ext, token);
@@ -362,6 +374,8 @@ namespace EpsReader
             int w = image.PixelWidth, h = image.PixelHeight;
             ExportLayout.CheckRaster(w,h);
             token.ThrowIfCancellationRequested();
+            var profile = firstFrame == null || mappedSamples ? null : firstFrame.ColorContexts;
+            if ((profile == null || profile.Count == 0) && StripExport.TrySave(image,dx,dy,path,codec,token)) return true;
             var pixels = new WriteableBitmap(w,h,dx,dy,fmt,null);
             int stride = checked((w * fmt.BitsPerPixel + 7) / 8);
             var rows = new byte[checked(stride * Math.Min(h,64))];
@@ -375,7 +389,6 @@ namespace EpsReader
             pixels.Freeze();
             BitmapEncoder encoder = codec == "png" ? (BitmapEncoder)new PngBitmapEncoder()
                 : new TiffBitmapEncoder { Compression = TiffCompressOption.Zip };
-            var profile = firstFrame == null || mappedSamples ? null : firstFrame.ColorContexts;
             encoder.Frames.Add(BitmapFrame.Create(pixels,null,null,profile));
             using (var output = File.Create(path)) encoder.Save(output);
             token.ThrowIfCancellationRequested();

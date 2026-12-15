@@ -43,7 +43,7 @@ namespace EpsReader
             gallery = Find<ListBox>("Gallery");
             galleryToggle = Find<ToggleButton>("GalleryToggle");
             galleryToggle.IsEnabled = false;
-            galleryToggle.Click += delegate { SyncGallery(); };
+            galleryToggle.Click += delegate { galleryManual=true; SyncGallery(); };
             gallery.SelectionChanged += delegate {
                 if (gallery.SelectedIndex >= 0 && gallery.SelectedIndex != index) Step(gallery.SelectedIndex - index);
             };
@@ -56,10 +56,14 @@ namespace EpsReader
             window.Closed += delegate { StopThumbnails(); };
         }
 
+        bool galleryManual;
         void SyncGallery()
         {
             galleryToggle.IsEnabled = true;
-            bool show = galleryToggle.IsChecked == true;
+            if (!galleryManual) galleryToggle.IsChecked = files.Count > 1 && window.ActualWidth >= 980;
+            bool show = galleryToggle.IsChecked == true && !focusMode;
+            if (!show) StopThumbnails();
+            Find<StackPanel>("FormatStrip").Visibility = Visibility.Collapsed;
             Find<Border>("GalleryPanel").Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             Find<TextBlock>("GalleryTitle").Text = Language.T("图片  ·  ","Images  ·  ") + files.Count;
             gallery.SelectedIndex = index;
@@ -84,7 +88,7 @@ namespace EpsReader
         void RequestThumbnails()
         {
             StopThumbnails();
-            if (!closing && galleryToggle.IsChecked == true && files.Count > 0) galleryTimer.Start();
+            if (!closing && !focusMode && galleryToggle.IsChecked == true && files.Count > 0) galleryTimer.Start();
         }
 
         async void LoadThumbnails()

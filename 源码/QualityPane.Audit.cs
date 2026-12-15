@@ -19,6 +19,8 @@ namespace EpsReader
         Audit.Result result;
         Audit.Region focused;
         bool risks;
+        int fontIndex;
+        public string[] MissingNames { get { return report == null ? new string[0] : report.MissingNames; } }
         CancellationTokenSource batchJob;
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
         static string T(string zh,string en){ return Language.T(zh,en); }
@@ -36,10 +38,18 @@ namespace EpsReader
                 focused=result.First; DrawAudit(); center(focused.Box);
             };
             Part<Button>("AuditCsv").Click+=delegate{ RunBatch(gallery()); };
+            Part<Button>("LocateFont").Click+=delegate{
+                if(report==null||report.Audit.Substituted.Count==0)return;
+                var spans=report.Audit.Substituted;
+                focused=spans[fontIndex];
+                fontIndex=(fontIndex+1)%spans.Count;
+                DrawAudit(); center(focused.Box);
+            };
         }
         void ClearAudit()
         {
             risks=false; focused=null; result=null; auditLayer.Background=null;
+            fontIndex=0;
             Part<Button>("HighlightRisk").Content=Language.Label("高亮风险");
         }
         double[] Limits()
@@ -55,6 +65,7 @@ namespace EpsReader
             if(report==null)return;
             var v=Limits();
             var a=report.Audit;
+            Part<Button>("LocateFont").Visibility=a.Substituted.Count>0?Visibility.Visible:Visibility.Collapsed;
             var r=result=v==null?null:a.Assess(v[0],v[1],v[2],v[3]);
             Part<Button>("AuditCsv").IsEnabled=batchJob!=null||v!=null;
             Part<Button>("LocateSmall").IsEnabled=r!=null&&r.First!=null;
@@ -64,7 +75,8 @@ namespace EpsReader
                 T("最小字号 ","Smallest ")+Audit.Value(r.Size,a.EstimateText)+T(" · 红框 "," · Red ")+r.Small.Count+
                 T("\n最细线宽 ","\nThinnest ")+Audit.Value(r.Stroke,a.EstimateLine)+T(" · 橙框 "," · Orange ")+r.Fine.Count+
                 "\n"+(r.Density.HasValue?(r.Low?"⚠ ":"")+r.Density.Value.ToString("0")+" DPI":T("位图 DPI 未知或不适用","Raster DPI unknown or N/A"))+
-                "\n"+(a.Partial?T("仅部分区域。","Partial. "):"")+T("估算及未检出项请人工复核","Verify estimates and unknowns");
+                "\n"+(r.ReviewSize?T("字号估值接近阈值，请复核。","Font estimate near limit. "):"")+
+                (a.Partial?T("仅部分区域。","Partial. "):"")+T("估算及未检出项请人工复核","Verify estimates and unknowns");
             DrawAudit();
         }
         static void Mark(DrawingContext dc,Audit.Region r,Color color)

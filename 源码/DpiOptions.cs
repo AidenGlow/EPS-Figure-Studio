@@ -8,6 +8,17 @@ namespace EpsReader
     {
         static readonly DpiOptions Stored = new DpiOptions();
         static readonly int[] Presets = {72, 96, 150, 300, 600, 1200};
+        [UserScopedSetting, DefaultSettingValue("0")] public int SaveMemory { get { return (int)this["SaveMemory"]; } set { this["SaveMemory"] = value; } }
+        [UserScopedSetting, DefaultSettingValue("0")] public int AutoUpdate { get { return (int)this["AutoUpdate"]; } set { this["AutoUpdate"] = value; } }
+        [UserScopedSetting, DefaultSettingValue("0")] public int UpdateDay { get { return (int)this["UpdateDay"]; } set { this["UpdateDay"] = value; } }
+        internal static int UpdateValue(string key)
+        {
+            try { return (int)Stored[key]; } catch (ConfigurationErrorsException) { return 0; }
+        }
+        public static bool ReadMemory()
+        {
+            try { return Stored.SaveMemory == 1; } catch (ConfigurationErrorsException) { return false; }
+        }
         [UserScopedSetting, DefaultSettingValue("0")] public int DarkMode { get { return (int)this["DarkMode"]; } set { this["DarkMode"] = value; } }
         [UserScopedSetting, DefaultSettingValue("0")] public int English { get { return (int)this["English"]; } set { this["English"] = value; } }
         public static bool ReadLanguage()

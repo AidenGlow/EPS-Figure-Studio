@@ -34,7 +34,7 @@ namespace EpsReader
         void RetryRefresh()
         {
             if (++waitCount < 10) reloadTimer.Start();
-            else status.Text = "暂时无法读取文件，保存完成后按 F5 刷新。";
+            else status.Text = Language.T("暂时无法读取文件，保存完成后按 F5 刷新。","File temporarily unavailable. Press F5 after saving.");
         }
 
         void StopWatching()
@@ -63,7 +63,7 @@ namespace EpsReader
             {
                 StopWatching();
                 Find<CheckBox>("AutoReload").IsChecked = false;
-                Find<CheckBox>("AutoReload").ToolTip = "无法监视此目录，可按 F5 刷新。" + ex.Message;
+                Find<CheckBox>("AutoReload").ToolTip = Language.T("无法监视此目录，可按 F5 刷新。","Folder monitoring unavailable. Press F5 to reload.") + ex.Message;
             }
         }
 

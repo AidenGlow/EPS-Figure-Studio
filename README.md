@@ -1,6 +1,8 @@
 # 科研图阅 · 在线 EPS 阅读器与 Windows 科研图片转换工具
 
-**[网页版 · 在线打开 EPS](https://aidenglow.github.io/EPS-Reader/app/)**　|　**[下载 v1.8.0 · Windows x64 EXE](https://github.com/AidenGlow/EPS-Reader/releases/download/v1.8.0/EPS-Reader-Windows-x64.exe)**　|　[官网](https://aidenglow.github.io/EPS-Reader/)　|　[EPS 打开与转换教程](https://aidenglow.github.io/EPS-Reader/eps/)　|　[源码 ZIP](https://github.com/AidenGlow/EPS-Reader/archive/refs/tags/v1.8.0.zip)
+**v1.12.1**　便携版可选择自动更新，网页版自动准备离线更新。完善了中英文切换、体检报告和操作提示。详见[使用说明](使用说明.md)。
+
+**[网页版 · 在线打开 EPS](https://aidenglow.github.io/EPS-Reader/app/)**　|　**[下载 v1.12.1 · Windows x64 EXE](https://github.com/AidenGlow/EPS-Reader/releases/latest/download/EPS-Reader-Windows-x64.exe)**　|　[Microsoft Store](https://apps.microsoft.com/detail/9NL3NT25GMFN)　|　[官网](https://aidenglow.github.io/EPS-Reader/)　|　[EPS 打开与转换教程](https://aidenglow.github.io/EPS-Reader/eps/)　|　[源码 ZIP](https://github.com/AidenGlow/EPS-Reader/archive/refs/tags/v1.12.1.zip)
 
 [English guide](https://aidenglow.github.io/EPS-Reader/en/) · [Open EPS online](https://aidenglow.github.io/EPS-Reader/app/#lang=en) · [PDF to TIFF & DPI calculator](https://aidenglow.github.io/EPS-Reader/en/#calculator)
 
@@ -13,7 +15,7 @@ Open EPS, PDF, SVG and TIFF files locally in your browser. Compare figures and c
 
 © 2026 AidenGlow。桌面版和网页工作台的自有软件、构建脚本、应用图标和随附示例按 [GNU AGPL 第 3 版](LICENSE)（AGPL-3.0-only）提供，可依条款修改和再分发，不提供担保。授权涵盖此前已发布版本的自有材料。其他官网页面、第三方组件和用户科研图片不在此授权范围内。
 
-[中英文授权声明与历史版本范围](LICENSING.md) · [Windows 组件与源码](THIRD_PARTY_NOTICES.md) · [网页依赖与源码](docs/app/README.md#第三方组件与对应源码) · [历史源码标签](https://github.com/AidenGlow/EPS-Reader/tags)
+[中英文授权声明与历史版本范围](LICENSING.md) · [Windows 组件与源码](THIRD_PARTY_NOTICES.md) · [网页依赖与源码](docs/app/README.md#第三方组件与对应源码) · [历史对应源码](LICENSING.md#源码获取)
 
 Original desktop and web application software, build scripts, icons and examples, including previous releases, are available under AGPL-3.0-only, without warranty. See [license scope](LICENSING.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
@@ -37,6 +39,8 @@ Windows 与网页版统一了浮点灰度 TIFF 的预览亮度和无 ICC 的常�
 
 **支持打开和双向转换**　EPS / EPSF / EPSI · PDF · SVG · PNG · JPEG / JPG · TIFF / TIF · BMP · GIF · WebP · EMF · WMF
 
+**EPS 字体核对**　打开图片体检查看渲染时报告的字体替换。若数学符号或字形不符，在设置的「EPS 补充字体」中选择与原稿匹配、允许嵌入的可信 TTF 文件。一次最多 12 个，共 16 MiB。按字体内部名称匹配，再次选择会替换之前的选择。关闭程序或刷新网页后清空。嵌入位图、已转曲的公式和自定义编码可能需要在原绘图软件中修正。
+
 ![科研图阅显示 EPS 频率响应图、标注测量、左侧缩略图和右侧图片体检](docs/assets/eps-viewer.png)
 
 ## 下载与使用
@@ -56,7 +60,7 @@ Windows 与网页版统一了浮点灰度 TIFF 的预览亮度和无 ICC 的常�
 
 - **缩略图栏**　点击左侧缩略图切换文件。列表按需加载，可在顶部收起。
 - **标注与测量**　绘制箭头、矩形、文字，测量毫米和像素距离。按图片保留本次会话的标注，可复制或另存为 PNG。
-- **外观与设置**　点击齿轮选择浅色、深色或跟随系统。可手动检查 GitHub 更新，也可注册到 Windows 默认应用并按格式选择打开方式。
+- **外观与设置**　点击齿轮选择浅色、深色或跟随系统。便携版可手动检查 GitHub 更新或开启自动更新，也可注册到 Windows 默认应用并按格式选择打开方式。
 - **批量并行转换**　按处理器数、DPI 和输出文件名分组决定并行数，运行时显示当前任务数。
 - **阅读和缩放**　在图片上直接滚动滚轮缩放，按住 Shift 查看 3 倍放大镜。预览支持自动分辨率及 72 至 1200 DPI 的六个固定档位。
 - **多格式与自动刷新**　支持批量浏览文件夹，按 Ctrl + Shift + O 选择目录，左右键翻图。支持 EPS、PDF、静态 SVG、PNG、JPEG、TIFF、BMP、GIF、静态 WebP、EMF 和 WMF。外部保存后可自动刷新。多帧位图读取首帧。EMF 按物理画框计算像素，EMF 和 WMF 导出位图时按目标尺寸重新绘制。
@@ -78,6 +82,8 @@ python -m pip install PyMuPDF==1.27.2.2 PyInstaller==6.17.0 pyinstaller-hooks-co
 & '.\源码\test-desktop.ps1'
 & '.\源码\test-licenses.ps1'
 ```
+
+使用 Python 和 PyMuPDF 运行 `python 源码/test-consistency.py <新样本目录>`，再用 Windows PowerShell 5.1 的 STA 模式运行 `源码/test-consistency.ps1 <程序路径> <样本目录>`，用 Node、Playwright 和 Edge 运行 `node 源码/test-consistency.cjs <样本目录>`。两端使用同一组差值、透明度、尺寸和混合图例样本。可在两条测试命令后追加原始和修改后的 EPS 文件路径，再将桌面测试打印的 Mask 摘要作为网页测试的最后一个参数，核对每个变化像素。
 
 ## 随附组件
 

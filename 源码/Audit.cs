@@ -17,10 +17,12 @@ namespace EpsReader
         {
             public Rect Box;
             public double Ratio;
+            public bool Estimated;
             public Region(double x, double y, double w, double h, double ratio)
             { Box = new Rect(x,y,w,h); Ratio = ratio; }
         }
         public readonly List<Region> Text = new List<Region>(), Lines = new List<Region>();
+        public readonly List<Region> Substituted = new List<Region>();
         public bool EstimateText, EstimateLine, Partial;
         public double? Pixels;
 
@@ -32,7 +34,7 @@ namespace EpsReader
                 if (fields[0]=="P") { Partial=true; continue; }
                 var a = fields.Skip(1).Select(x=>double.Parse(x,CultureInfo.InvariantCulture)).ToArray();
                 if (fields[0]=="D") Pixels=a[0];
-                else (fields[0]=="T"?Text:Lines).Add(new Region(a[0],a[1],a[2],a[3],a[4]));
+                else (fields[0]=="F"?Substituted:fields[0]=="T"?Text:Lines).Add(new Region(a[0],a[1],a[2],a[3],a[4]));
             }
         }
         void Add(List<Region> list, Region r)
@@ -46,21 +48,22 @@ namespace EpsReader
         {
             EstimateText=Text.Count==0;
             EstimateLine=Lines.Count==0;
-            if (!EstimateText && !EstimateLine) return;
+            // Object runs and raster labels may coexist on the same page.
+            bool mixed = !EstimateText;
             double scale=1800.0/Math.Max(src.PixelWidth,src.PixelHeight);
             if(scale<1) src=new TransformedBitmap(src,new ScaleTransform(scale,scale));
             int w=src.PixelWidth,h=src.PixelHeight,n=w*h;
             if(w<8||h<8) return;
-            var bytes=new byte[4*n];
-            new FormatConvertedBitmap(src,PixelFormats.Bgra32,null,0).CopyPixels(bytes,w*4,0);
+            // After conversion to gray, reuse the BGRA buffer as the flood-fill queue.
+            var stack=new int[n];
+            new FormatConvertedBitmap(src,PixelFormats.Bgra32,null,0).CopyPixels(stack,w*4,0);
             var gray=new byte[n];
             var ink=new byte[n];
-            var stack=new int[n];
             double bg=0,min=255,max=0;
             for(int i=0;i<n;i++)
             {
-                int k=i*4, l=(bytes[k]*29+bytes[k+1]*150+bytes[k+2]*77)>>8;
-                gray[i]=(byte)(255-(255-l)*bytes[k+3]/255);
+                int p=stack[i], l=((p&255)*29+((p>>8)&255)*150+((p>>16)&255)*77)>>8;
+                gray[i]=(byte)(255-(255-l)*((p>>24)&255)/255);
                 min=Math.Min(min,gray[i]); max=Math.Max(max,gray[i]);
                 if(i%w==0||i%w==w-1||i<w||i>=n-w) bg+=gray[i];
             }
@@ -69,6 +72,19 @@ namespace EpsReader
             if(contrast<24)return;
             double threshold=Math.Min(55,contrast*.28);
             for(int i=0;i<n;i++) ink[i]=(byte)((bg<128?gray[i]-bg:bg-gray[i])>threshold?1:0);
+            // Mask parsed glyphs before grouping the remaining connected components.
+            // Bound the masking work on adversarial documents with overlapping spans.
+            long cleared=0;
+            foreach(var span in Text)
+            {
+                var box=span.Box;
+                int l=Math.Max(0,(int)Math.Floor(box.Left*w)-1),r=Math.Min(w,(int)Math.Ceiling(box.Right*w)+1);
+                int t=Math.Max(0,(int)Math.Floor(box.Top*h)-1),b=Math.Min(h,(int)Math.Ceiling(box.Bottom*h)+1);
+                if(r<=l||b<=t) continue;
+                cleared+=(long)(r-l)*(b-t);
+                if(cleared>4L*n){Partial=true;return;}
+                for(int row=t;row<b;row++)Array.Clear(ink,row*w+l,r-l);
+            }
             var glyphs=new List<Glyph>();
             for(int i=0;i<n;i++)
             {
@@ -100,11 +116,12 @@ namespace EpsReader
                         continue;
                     }
                 }
-                if(!EstimateText||v<5||v>Math.Min(150,h*.26)||u<2||u>v*3.2||u<v*.1||end<.09*u*v||end>.92*u*v)continue;
+                if(v<5||v>Math.Min(150,h*.26)||u<2||u>v*3.2||u<v*.1||end<.09*u*v||end>.92*u*v)continue;
                 if(glyphs.Count>=10000){Partial=true;return;}
                 glyphs.Add(new Glyph {Left=l,Top=t,Right=r,Bottom=b,Area=end});
             }
             ReadText(glyphs,w,h,gray,bg,threshold);
+            if(mixed)EstimateText=Text.OrderBy(r=>r.Ratio).First().Estimated;
         }
 
         // Sample the middle of straight rules to exclude their caps. Integrate
@@ -214,7 +231,7 @@ namespace EpsReader
                         bottom=Math.Max(bottom,a.Bottom); v=Math.Max(v,a.Height);
                     }
                     int n=i-start;
-                    if(n<2||r-l<1.05*v||bottom-t>1.65*v)continue;
+                    if(n<(EstimateText?2:4)||r-l<1.05*v||bottom-t>1.65*v)continue;
                     if(n==2)
                     {
                         var other=group[start+1];
@@ -269,7 +286,7 @@ namespace EpsReader
                         if(!lowerOnly&&cap<tall*.65)cap=tall;
                     }
                     double size=(cap-(mixed&&!wide&&cap>=13 ? .4 : .65))/ratio;
-                    Add(Text,new Region((double)l/w,(double)t/h,(double)(r-l+1)/w,(double)(bottom-t+1)/h,size/w));
+                    Add(Text,new Region((double)l/w,(double)t/h,(double)(r-l+1)/w,(double)(bottom-t+1)/h,size/w){Estimated=true});
                 }
             }
         }
@@ -279,7 +296,7 @@ namespace EpsReader
             public Region First;
             public List<Region> Small, Fine;
             public double? Size, Stroke, Density;
-            public bool Low;
+            public bool Low, ReviewSize;
         }
         public Result Assess(double mm, double pt, double line, double dpi)
         {
@@ -287,6 +304,7 @@ namespace EpsReader
             var first=Text.OrderBy(r=>r.Ratio).FirstOrDefault();
             var thin=Lines.OrderBy(r=>r.Ratio).FirstOrDefault();
             return new Result {
+                ReviewSize=Text.Any(r=>r.Estimated && Math.Abs(r.Ratio*k-pt)<=.55),
                 First=first, Size=first==null?(double?)null:first.Ratio*k, Stroke=thin==null?(double?)null:thin.Ratio*k,
                 Density=Pixels*25.4/mm, Low=Pixels*25.4/mm<dpi,
                 Small=Text.Where(r=>r.Ratio*k<pt).ToList(), Fine=Lines.Where(r=>r.Ratio*k<line).ToList()

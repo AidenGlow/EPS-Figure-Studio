@@ -1,12 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
-using System.Net;
-using System.Net.Http;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Threading;
-using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
@@ -16,42 +13,81 @@ namespace EpsReader
 {
     internal static class SettingsWindow
     {
-        const string ReleasePage = "https://github.com/AidenGlow/EPS-Reader/releases/latest";
-        const string Endpoint = "https://api.github.com/repos/AidenGlow/EPS-Reader/releases/latest";
         const string App = "科研图阅";
         static readonly string Exe = Assembly.GetExecutingAssembly().Location;
-        static readonly Version Current = ParseVersion(FileVersionInfo.GetVersionInfo(Exe).FileVersion);
+        static readonly Version Current = PortableUpdate.Current;
 
-        static Version ParseVersion(string value)
-        {
-            Version v;
-            if (value == null || !Version.TryParse(value.Trim().TrimStart('v','V'), out v))
-                throw new FormatException("无法识别发布版本号，请查看发布页。");
-            return new Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision));
-        }
-
-        static string DescribeRelease(string json, out string notes)
-        {
-            var response = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(json);
-            Version remote = ParseVersion(response["tag_name"] as string);
-            string tag = "v" + remote.ToString(remote.Revision == 0 ? 3 : 4);
-            object body;
-            notes = remote > Current && response.TryGetValue("body", out body) ? (body as string ?? "").Trim() : "";
-            if (remote > Current) return "发现新版 " + tag + "，请到 GitHub 发布页下载。";
-            return remote == Current ? "已是最新版本 " + tag + "。" : "本地版本较新，GitHub 当前为 " + tag + "。";
-        }
-
-        public static void Show(Window owner)
+        public static void Show(Window owner, string[] missing, string source)
         {
             Window dialog;
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Settings.xaml"))
                 dialog = (Window)XamlReader.Load(stream);
             dialog.Owner = owner;
             Theme.Attach(dialog);
+            var clear = (Button)dialog.FindName("ClearFonts");
+            var choose = (Button)dialog.FindName("ChooseFonts");
+            var hint = (TextBlock)dialog.FindName("FontHint");
+            var alternatives = (Button)dialog.FindName("Alternatives");
+            var suggestion = (TextBlock)dialog.FindName("AlternativeHint");
+            var candidates = missing.Where(n => EpsFonts.Alternative(n) != null).ToArray();
+            Action showFonts = delegate {
+                bool active = EpsFonts.Current.Alternatives(source).Length > 0;
+                clear.IsEnabled = EpsFonts.Current.Count > 0 || EpsFonts.Current.HasAlternatives;
+                alternatives.Visibility = suggestion.Visibility = active || candidates.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+                alternatives.Content = active ? Language.T("撤销近似替代","Undo fallback") : Language.T("对此文件使用建议字体","Use suggested fonts for this file");
+                suggestion.Text = Language.T("近似替代可能改变字宽，请优先匹配原字体。","Approximate widths. Try matching originals first. ") +
+                    string.Join(" · ", (active ? EpsFonts.Current.Alternatives(source) : candidates).Select(n => n+" → "+EpsFonts.Alternative(n)));
+                ((TextBlock)dialog.FindName("FontCount")).Text = Language.T("EPS 补充字体 · ", "EPS fonts · ") + EpsFonts.Current.Count;
+                hint.Text = Language.T("仅本次运行有效，按字体内部名称匹配。请选择允许嵌入的可信字体，最多 12 个，共 16 MiB。",
+                    "This session only. Matched by internal name. Choose trusted fonts licensed for embedding, up to 12 files and 16 MiB total.");
+            };
+            showFonts();
+            alternatives.Click += delegate {
+                var fonts = EpsFonts.Current;
+                EpsFonts.Current = fonts.WithAlternatives(source, fonts.Alternatives(source).Length > 0 ? new string[0] : candidates);
+                showFonts();
+            };
+            var mode = (ComboBox)dialog.FindName("EpsMode");
+            mode.SelectedIndex = EpsFonts.Current.Mode;
+            mode.SelectionChanged += delegate { EpsFonts.Current = EpsFonts.Current.WithMode(mode.SelectedIndex); };
+            ((TextBlock)dialog.FindName("ModeHint")).Text = Language.T(
+                "本次运行对所有 EPS 生效。转曲前请先核对替换字体，转曲后文字无法编辑。兼容修复按实际内容重算边界，会改变留白。",
+                "All EPS files this session. Check substitutions before outlining. Outlined text is not editable. Recovery recomputes ink bounds and changes margins.");
+            var economy = (CheckBox)dialog.FindName("Economy");
+            economy.Content = Language.T("节省预览内存（减少整图和分块缓存）","Save memory with smaller previews and tile caches");
+            economy.IsChecked = PreviewCache.Economy;
+            economy.Click += delegate {
+                PreviewCache.Economy = economy.IsChecked == true;
+                DpiOptions.Remember("SaveMemory", PreviewCache.Economy ? 1 : 0);
+            };
+            var match = (Button)dialog.FindName("MatchFonts");
+            match.IsEnabled = missing.Length > 0;
+            match.ToolTip = missing.Length > 0 ? string.Join(", ", missing) : Language.T("请先打开图片体检，检测到字体替换后可用。","Open inspection first. Requires a reported font substitution.");
+            match.Click += async delegate {
+                var before = EpsFonts.Current;
+                match.IsEnabled = false;
+                try
+                {
+                    var after = await System.Threading.Tasks.Task.Run(() => before.Match(missing));
+                    if (!dialog.IsVisible || EpsFonts.Current != before) return;
+                    EpsFonts.Current = after; showFonts();
+                    if (after.Count > before.Count) alternatives.Visibility = suggestion.Visibility = Visibility.Collapsed;
+                    hint.Text = Language.T("已新增匹配字体 ","Matched fonts added: ") + (after.Count-before.Count) + " / " + missing.Length + " · " + hint.Text;
+                }
+                catch (Exception ex) { hint.Text = ex.Message; }
+                finally { match.IsEnabled = true; }
+            };
+            clear.Click += delegate { EpsFonts.Current = new EpsFonts(new string[0]).WithMode(mode.SelectedIndex); showFonts(); };
+            choose.Click += delegate {
+                var picker = new OpenFileDialog { Multiselect = true, Filter = "TrueType (*.ttf)|*.ttf" };
+                if (picker.ShowDialog(dialog) != true) return;
+                try { EpsFonts.Current = new EpsFonts(picker.FileNames).WithMode(mode.SelectedIndex); showFonts(); }
+                catch (Exception ex) { hint.Text = ex.Message; }
+            };
             var theme = (ComboBox)dialog.FindName("ThemeMode");
             theme.SelectedIndex = Theme.Mode;
             theme.SelectionChanged += delegate { Theme.SetMode(theme.SelectedIndex); };
-            ((TextBlock)dialog.FindName("VersionTitle")).Text = "科研图阅  v" + Current.ToString(3);
+            ((TextBlock)dialog.FindName("VersionTitle")).Text = Language.T("科研图阅","Figure Viewer")+"  v" + Current.ToString(3);
             ((TextBlock)dialog.FindName("Extensions")).Text = string.Join("   ", FigureFiles.All);
 
             var update = (TextBlock)dialog.FindName("UpdateInfo");
@@ -69,63 +105,26 @@ namespace EpsReader
                 try { Launch("https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist"); }
                 catch (Exception ex) { update.Text = ex.Message; }
             };
-            var notes = (TextBox)dialog.FindName("Notes");
-            var check = (Button)dialog.FindName("CheckUpdate");
-            var releases = (Button)dialog.FindName("Releases");
-            releases.Click += delegate {
-                try { Launch(ReleasePage); }
-                catch (Exception ex) { update.Text = "打开失败 · " + ex.Message; }
+            PortableUpdate.Bind(dialog);
+            var info = (TextBlock)dialog.FindName("RegistrationInfo");
+            ((Button)dialog.FindName("Register")).Click += delegate {
+                try
+                {
+                    Register(Exe, (path, name, value) => {
+                        using (var key = Registry.CurrentUser.CreateSubKey(path))
+                            key.SetValue(name, value, RegistryValueKind.String);
+                    });
+                    SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
+                    info.Text = Language.T("已注册，请在 Windows 中选择科研图阅。","Registered. Choose Figure Viewer in Windows settings.");
+                    Launch("ms-settings:defaultapps?registeredAppUser=" + Uri.EscapeDataString(App));
+                }
+                catch (Exception ex) { info.Text = Language.T("操作失败 · ","Action failed · ") + ex.Message; }
             };
-            using (var stop = new CancellationTokenSource())
-            {
-                dialog.Closed += delegate { stop.Cancel(); };
-                check.Click += async delegate {
-                    check.IsEnabled = false;
-                    update.Text = "正在查询 GitHub…";
-                    notes.Visibility = Visibility.Collapsed;
-                    try
-                    {
-                        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-                        using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(12), MaxResponseContentBufferSize = 1048576 })
-                        {
-                            client.DefaultRequestHeaders.UserAgent.ParseAdd("AidenGlow-SciView/" + Current.ToString(3));
-                            using (var reply = await client.GetAsync(Endpoint, stop.Token))
-                            {
-                                reply.EnsureSuccessStatusCode();
-                                string text;
-                                update.Text = DescribeRelease(await reply.Content.ReadAsStringAsync(), out text);
-                                notes.Text = text;
-                                notes.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        if (!stop.IsCancellationRequested)
-                            update.Text = "检查失败，请稍后重试或查看发布页。 " + ex.GetBaseException().Message;
-                    }
-                    finally { check.IsEnabled = true; }
-                };
-                var info = (TextBlock)dialog.FindName("RegistrationInfo");
-                ((Button)dialog.FindName("Register")).Click += delegate {
-                    try
-                    {
-                        Register(Exe, (path, name, value) => {
-                            using (var key = Registry.CurrentUser.CreateSubKey(path))
-                                key.SetValue(name, value, RegistryValueKind.String);
-                        });
-                        SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
-                        info.Text = "已注册，请在 Windows 中选择科研图阅。";
-                        Launch("ms-settings:defaultapps?registeredAppUser=" + Uri.EscapeDataString(App));
-                    }
-                    catch (Exception ex) { info.Text = "操作失败 · " + ex.Message; }
-                };
-                ((Button)dialog.FindName("Defaults")).Click += delegate {
-                    try { Launch("ms-settings:defaultapps"); }
-                    catch (Exception ex) { info.Text = ex.Message; }
-                };
-                dialog.ShowDialog();
-            }
+            ((Button)dialog.FindName("Defaults")).Click += delegate {
+                try { Launch("ms-settings:defaultapps"); }
+                catch (Exception ex) { info.Text = ex.Message; }
+            };
+            dialog.ShowDialog();
         }
 
         static void ShowLicenses(Window owner)

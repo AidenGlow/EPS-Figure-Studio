@@ -49,31 +49,47 @@ export class PreviewCache{
   clear(){for(const key of this.items.keys())this.remove(key)}
 }
 export function offline(){
-  let prompt,reg,ready=false
+  let prompt,reg,ready=false,checking=false,lastCheck=Date.now()
   const installed=()=>matchMedia('(display-mode: standalone)').matches
   function status(detail){
+    if(reg?.waiting){
+      $('install').textContent='更新就绪'
+      $('offline').textContent='已有更新，关闭所有工作台窗口后重新打开即可生效。'
+      return
+    }
     $('install').textContent=ready?(prompt&&!installed()?'安装应用':'离线就绪'):'离线设置'
     $('offline').textContent=detail
   }
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;if(ready)status('已缓存程序与引擎，可安装到桌面。')})
   $('install').onclick=async()=>{
-    if(prompt&&!installed()){const p=prompt;prompt=null;await p.prompt();await p.userChoice;status('可断网打开此页面。')}
+    if(!reg?.waiting&&prompt&&!installed()){const p=prompt;prompt=null;await p.prompt();await p.userChoice;status('可断网打开此页面。')}
     else $('preferences').showModal()
   }
   const done=()=>{ready=true;status('本机已缓存程序与引擎。可断网重开，或从浏览器菜单安装到桌面。')}
-  $('updates').onclick=async()=>{
+  async function check(manual=false){
+    if(checking||reg?.installing)return
+    if(!manual&&(!reg?.active||reg.waiting||document.hidden||!navigator.onLine||Date.now()-lastCheck<6*3600000))return
+    checking=true
     try{
       if(!reg?.active){
         if(reg?.installing){status('正在下载离线资源…');return}
         updates.clear()
-        return register()
+        return await register()
       }
       await reg.update()
-      status(reg.waiting||reg.installing?'新版本准备中，请在资源下载后关闭所有工作台窗口再打开。':'已检查，当前为最新版本。')
-    }catch{status('检查失败，请联网重试。')}
+      lastCheck=Date.now()
+      if(manual)status(reg.waiting||reg.installing?'新版本准备中，请在资源下载后关闭所有工作台窗口再打开。':'已检查，当前为最新版本。')
+    }catch{if(manual)status('检查失败，请联网重试。')}
+    finally{checking=false}
   }
+  $('updates').onclick=()=>check(true)
   if(!navigator.serviceWorker){status('浏览器未启用离线支持');return}
   const updates=new Map()
+  // Never take over a running editing session. The browser activates the
+  // verified waiting worker when the last controlled client closes.
+  window.addEventListener('online',()=>check())
+  document.addEventListener('visibilitychange',()=>check())
+  setInterval(()=>check(),6*3600000)
   navigator.serviceWorker.addEventListener('message',({data})=>{
     if(!data?.engine||ready)return
     updates.set(data.engine,data.engine+' '+data.done+'/'+data.total)
@@ -88,6 +104,7 @@ export function offline(){
         next?.addEventListener('statechange',()=>{
           if(next.state==='redundant'&&!r.active)status('缓存失败，请检查网络和可用空间并重试。')
           if(next.state==='installed'&&r.active)status('已有更新，关闭所有工作台窗口后重新打开即可生效。')
+          if(next.state==='redundant'&&r.active)status('检查失败，请联网重试。')
         })
       }
       track();r.onupdatefound=track

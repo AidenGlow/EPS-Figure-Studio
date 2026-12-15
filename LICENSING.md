@@ -4,7 +4,7 @@ Copyright (C) 2026 AidenGlow
 
 自 2026 年 12 月 13 日起，AidenGlow 将下列由其拥有著作权的科研图阅材料按 GNU Affero General Public License 第 3 版（仅第 3 版，SPDX 标识 AGPL-3.0-only）授权给所有接收者。完整条款见仓库根目录的 [LICENSE](LICENSE)。
 
-本授权覆盖科研图阅桌面应用及网页工作台，包括下列材料在当前版本与此前已发布版本中的对应部分。旧标签保留发布时的原始内容，本声明同样适用于其中的自有材料。
+本授权覆盖科研图阅桌面应用及网页工作台，包括下列材料在当前版本与此前已发布版本中的对应部分。提交记录保留各次发布时的原始内容，本声明同样适用于其中的自有材料。
 
 - 桌面端 C#、XAML、Python 文档组件、构建与测试脚本及相应程序。现行目录为 `源码/`。
 - 网页工作台 `docs/app/` 的自有代码、界面、离线脚本和构建工具。
@@ -26,4 +26,6 @@ This program is free software. You may redistribute and modify it under the term
 
 [版本标签和源码归档](https://github.com/AidenGlow/EPS-Reader/tags) · [Windows 构建说明](https://github.com/AidenGlow/EPS-Reader#从源码构建) · [网页源码和构建说明](https://github.com/AidenGlow/EPS-Reader/tree/main/docs/app)
 
-使用历史版本时，请按对应的标签获取源码并同时保留本声明和 LICENSE。历史依赖勘误见 THIRD_PARTY_NOTICES.md。
+使用历史版本时，请按下方提交获取对应源码并同时保留本声明和 LICENSE。历史依赖勘误见 THIRD_PARTY_NOTICES.md。
+
+[v1.4.0](https://github.com/AidenGlow/EPS-Reader/archive/d89b326bc1d35134be75f346ce2e67a7827ae165.zip) · [v1.4.1](https://github.com/AidenGlow/EPS-Reader/archive/8aedc85b665c415f5a0cad328020169a3a054aef.zip) · [v1.5.0](https://github.com/AidenGlow/EPS-Reader/archive/bb12d7e98019d3fc9c6c47e1af753f0c2e264545.zip) · [v1.6.0](https://github.com/AidenGlow/EPS-Reader/archive/93bbc95bc5a1ba8d0a78d7a6c81e24807d3d4782.zip) · [v1.6.1](https://github.com/AidenGlow/EPS-Reader/archive/bc627e499e06aac0b7835b8c350ece9f8aaf6ecf.zip) · [v1.6.2](https://github.com/AidenGlow/EPS-Reader/archive/c1ffdf908aad1bbfb94209b6c5b2dc2e6a15416d.zip) · [v1.7.0](https://github.com/AidenGlow/EPS-Reader/archive/f9c03c7730da5d1074d1c657d2adb1cc28a184db.zip) · [v1.8.0](https://github.com/AidenGlow/EPS-Reader/archive/fc9fbde03d769fcd81ab11c704fcd0a2ddf10420.zip)

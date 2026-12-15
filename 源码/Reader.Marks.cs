@@ -56,6 +56,8 @@ namespace EpsReader
                 HideLens();
                 picture.Cursor = Cursors.Cross;
                 Find<Border>("MarkBar").Visibility = Visibility.Visible;
+                Find<DockPanel>("ReadBar").Visibility = Visibility.Collapsed;
+                Find<ToggleButton>("Reading").IsChecked = false;
                 UpdateMarkButtons();
                 DrawMarks();
             };
@@ -63,6 +65,8 @@ namespace EpsReader
                 CancelMark();
                 if (!Selecting) picture.Cursor = null;
                 Find<Border>("MarkBar").Visibility = Visibility.Collapsed;
+                Find<DockPanel>("ReadBar").Visibility = Visibility.Visible;
+                Find<ToggleButton>("Reading").IsChecked = true;
                 UpdateMarkButtons();
                 DrawMarks();
             };
@@ -84,7 +88,7 @@ namespace EpsReader
                 e.Handled = true;
                 if ((MarkType)kind.SelectedIndex == MarkType.Text && string.IsNullOrWhiteSpace(label.Text))
                 {
-                    label.Focus(); markHint.Text = "请先输入文字"; return;
+                    label.Focus(); markHint.Text = Language.T("请先输入文字","Enter text first"); return;
                 }
                 picture.Focus();
                 if (!picture.CaptureMouse()) return;
@@ -169,7 +173,7 @@ namespace EpsReader
             if (Selecting) return;
             var copy = Find<Button>("Copy");
             copy.Content = Language.Label(Marking && any ? "复制标注图" : "复制图片");
-            copy.ToolTip = Marking && any ? "复制带标注的图片（Ctrl+C）" : "按指定 DPI 复制整张图（Ctrl+C）";
+            copy.ToolTip = Marking && any ? Language.T("复制带标注的图片（Ctrl+C）","Copy annotated image (Ctrl+C)") : Language.T("按指定 DPI 复制整张图（Ctrl+C）","Copy at selected DPI (Ctrl+C)");
         }
 
         string Distance(Mark m)
@@ -235,9 +239,9 @@ namespace EpsReader
         void DrawMarks()
         {
             if (!Marking || drawing == null) { layer.Background = draftLayer.Background = null; return; }
-            string[] hints = { "拖动绘制箭头", "拖动绘制矩形", "输入后单击放置", "拖动测距 · 毫米与像素" };
+            string[] hints = { Language.T("拖动绘制箭头","Drag to draw an arrow"), Language.T("拖动绘制矩形","Drag to draw a rectangle"), Language.T("输入后单击放置","Type, then click to place"), Language.T("拖动测距 · 毫米与像素","Drag to measure in mm and pixels") };
             markHint.Text = hints[kind.SelectedIndex];
-            markHint.ToolTip = "标注仅保留到退出软件。位图按原图像素及文件 DPI 估算毫米，文档按上方 DPI 换算像素。";
+            markHint.ToolTip = Language.T("标注仅保留到退出软件。位图按原图像素及文件 DPI 估算毫米，文档按上方 DPI 换算像素。","Export annotations before closing. Bitmap measurements use source DPI. Document pixels use the selected DPI.");
             if (kind.SelectedIndex == (int)MarkType.Ruler && Marks != null && Marks[Marks.Count-1].Type == MarkType.Ruler)
                 markHint.Text = Distance(Marks[Marks.Count-1]);
             layer.Background = Marks == null ? null : MakeOverlay(false);
@@ -270,13 +274,13 @@ namespace EpsReader
                 drawing.WidthPoints*drawing.HeightPoints*dpi*dpi/(72*72);
             if (pixels > 32000000)
             {
-                status.Text = "标注图上限 3200 万像素，请降低文档 DPI 或缩小位图。"; return;
+                status.Text = Language.T("标注图上限 3200 万像素，请降低文档 DPI 或缩小位图。","32 MP limit. Reduce document DPI or bitmap size."); return;
             }
-            string target = save ? ImageOutput.Choose(window, "导出标注", "_标注", true, files[index]) : null;
+            string target = save ? ImageOutput.Choose(window, Language.T("导出标注","Export annotations"), Language.T("_标注","_annotated"), true, files[index]) : null;
             if (save && target == null) return;
             var job = copying = new CancellationTokenSource();
             var token = job.Token;
-            UpdateControls(); status.Text = "正在合成标注图…";
+            UpdateControls(); status.Text = Language.T("正在合成标注图…","Rendering annotations…");
             try
             {
                 if (save)
@@ -284,18 +288,18 @@ namespace EpsReader
                     await Task.Run(() => ImageOutput.Save(target, temp => File.WriteAllBytes(temp,
                         MarkedPng(path,dpi,overlay,token)),token),token);
                     token.ThrowIfCancellationRequested();
-                    status.Text = "已导出标注图 · " + target;
+                    status.Text = Language.T("已导出标注图 · ","Saved annotations · ") + target;
                 }
                 else
                 {
                     var result = await Task.Run(() => new ClipboardPicture(MarkedPng(path,dpi,overlay,token),token),token);
                     token.ThrowIfCancellationRequested();
                     Clipboard.SetDataObject(result.ToDataObject(),true);
-                    status.Text = "已复制标注图 · " + dpi + " DPI";
+                    status.Text = Language.T("已复制标注图 · ","Copied annotations · ") + dpi + " DPI";
                 }
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { if (!closing && !token.IsCancellationRequested) { status.Text = "标注输出失败 · " + ex.Message; status.ToolTip = status.Text; } }
+            catch (Exception ex) { if (!closing && !token.IsCancellationRequested) { status.Text = Language.T("标注输出失败 · ","Annotation export failed · ") + ex.Message; status.ToolTip = status.Text; } }
             finally { copying = null; job.Dispose(); if (!closing) UpdateControls(); }
         }
 
@@ -311,7 +315,7 @@ namespace EpsReader
                     source = BitmapFrame.Create(input,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
                 int w = source.PixelWidth, h = source.PixelHeight;
                 if ((long)w*h > 32000000 || w > 16384 || h > 16384)
-                    throw new InvalidDataException("标注图上限为 3200 万像素，单边不超过 16384 像素。");
+                    throw new InvalidDataException(Language.T("标注图上限为 3200 万像素，单边不超过 16384 像素。","Annotated images must be under 32 MP and 16384 pixels per side."));
                 var rect = new Rect(0,0,w,h);
                 var visual = new DrawingVisual();
                 using (var dc = visual.RenderOpen())

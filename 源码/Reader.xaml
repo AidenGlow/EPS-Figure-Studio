@@ -1,15 +1,15 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="科研图阅 1.8.0" Icon="{DynamicResource ReaderIcon}" Width="1190" Height="778" MinWidth="820" MinHeight="470"
+        Title="科研图阅 1.12.1" Icon="{DynamicResource ReaderIcon}" Width="1190" Height="778" MinWidth="820" MinHeight="470"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasTone}"
         FontFamily="Segoe UI Variable, Microsoft YaHei UI, Segoe UI" FontSize="14" Foreground="{DynamicResource Ink}"
         UseLayoutRounding="True" AllowDrop="True">
   <DockPanel>
-      <StackPanel DockPanel.Dock="Top">
-        <DockPanel Margin="16,12,16,8" LastChildFill="False">
-          <Image Source="{DynamicResource ReaderIcon}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"/>
-          <TextBlock Text="科研图阅" FontSize="20" Margin="10,0,20,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
-          <Button x:Name="Open" Style="{DynamicResource PrimaryAction}" ToolTip="打开科研图片（Ctrl+O）" AutomationProperties.Name="打开文件">
+      <StackPanel DockPanel.Dock="Top" x:Name="Header">
+        <DockPanel Margin="10,6,10,4" LastChildFill="False">
+          <Image Source="{DynamicResource ReaderIcon}" Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock Text="科研图阅" FontSize="17" Margin="7,0,12,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <Button x:Name="Open" Style="{DynamicResource PrimaryAction}" ToolTip="打开科研图片（Ctrl+O） · EPS / PDF / SVG / PNG / JPEG / TIFF / BMP / GIF / WebP / EMF / WMF" AutomationProperties.Name="打开文件">
             <StackPanel Orientation="Horizontal">
               <Path Data="M3,1 H10 L14,5 V16 H3 Z M10,1 V5 H14 M6,9 H11 M6,12 H10" Width="17" Height="17" VerticalAlignment="Center" Stroke="{DynamicResource OnAccent}" StrokeLineJoin="Round" StrokeThickness="1.4" Margin="0,0,7,0"/>
               <TextBlock Text="打开文件"/>
@@ -42,14 +42,10 @@
             </StackPanel>
           </Button>
         </DockPanel>
-        <DockPanel Margin="16,0,16,6" TextElement.FontSize="12" TextElement.Foreground="{DynamicResource Muted}">
+        <DockPanel Margin="10,0,10,4">
           <ToggleButton x:Name="GalleryToggle" Style="{DynamicResource ToolToggle}" Content="缩略图" IsChecked="True" ToolTip="显示或隐藏左侧图片列表"/>
-          <ToggleButton x:Name="Annotate" Style="{DynamicResource ToolToggle}" Content="标注与测量" Margin="4,0,14,0" ToolTip="绘制箭头、矩形、文字或测量距离。退出程序前请导出标注。"/>
-          <TextBlock Text="支持格式" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,12,0"/>
-          <TextBlock x:Name="Formats" VerticalAlignment="Center" Text="EPS　PDF　SVG　PNG　JPEG　TIFF　BMP　GIF　WebP　EMF　WMF"
-                     ToolTip="EPS 包含 EPSF 和 EPSI，JPEG 包含 JPG，TIFF 包含 TIF。SVG 和 WebP 支持静态图片，多页取首页。"/>
-        </DockPanel>
-        <DockPanel Margin="12,0,12,6">
+          <ToggleButton x:Name="Reading" Content="阅读" IsChecked="True" Margin="6,0,0,0" Style="{DynamicResource ToolToggle}"/>
+          <ToggleButton x:Name="Annotate" Style="{DynamicResource ToolToggle}" Content="标注与测量" Margin="2,0,6,0" ToolTip="绘制箭头、矩形、文字或测量距离。退出程序前请导出标注。"/>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
             <Button x:Name="Studio" Style="{DynamicResource Soft}" Content="编辑与投稿" IsEnabled="False"/>
             <Button x:Name="LayoutTool" Style="{DynamicResource Quiet}" Content="多图拼版" Margin="4,0"/>
@@ -63,21 +59,33 @@
             <Button x:Name="PageForward" Content="›" ToolTip="Page Down"/>
             <Button x:Name="SplitPdf" Content="拆分 PDF" Style="{DynamicResource Quiet}" Margin="4,0"/>
           </StackPanel>
+          <Grid>
+            <StackPanel Orientation="Horizontal" x:Name="FormatStrip" TextElement.FontSize="12" TextElement.Foreground="{DynamicResource Muted}">
+          <TextBlock Text="支持格式" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,12,0"/>
+          <TextBlock x:Name="Formats" VerticalAlignment="Center" Text="EPS　PDF　SVG　PNG　JPEG　TIFF　BMP　GIF　WebP　EMF　WMF"
+                     ToolTip="EPS 包含 EPSF 和 EPSI，JPEG 包含 JPG，TIFF 包含 TIF。SVG 和 WebP 支持静态图片，多页取首页。"/>
+            </StackPanel>
           <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel x:Name="Tabs" Orientation="Horizontal"/>
           </ScrollViewer>
+          </Grid>
         </DockPanel>
-        <Border Style="{DynamicResource Card}" Margin="12,0" Padding="8,5">
+        <Border Style="{DynamicResource Card}" Margin="10,0" Padding="5,2">
           <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-              <ToggleButton x:Name="LensToggle" Style="{DynamicResource ToolToggle}" Content="放大镜" ToolTip="也可在图上按住 Shift 临时放大 3 倍"/>
-              <ToggleButton x:Name="SelectArea" Style="{DynamicResource ToolToggle}" Content="框选局部" Margin="4,0,0,0" ToolTip="拖动控制点调整大小，方向键移动，Shift 加方向键快移，Esc 退出"/>
-              <Border Background="{DynamicResource Hairline}" Width="1" Height="16" Margin="8,0"/>
               <Button x:Name="Copy" Content="复制图片" ToolTip="按指定 DPI 复制整张图（Ctrl+C）"/>
               <Button x:Name="SaveArea" Content="导出选区…" Visibility="Collapsed" Margin="3,0,0,0" Style="{DynamicResource Soft}" ToolTip="按选区另存，支持全部 15 个扩展名（Ctrl+S）"/>
               <ComboBox x:Name="CopyDpi" Width="76" Margin="5,0,0,0" AutomationProperties.Name="复制与选区导出 DPI" ToolTip="复制图片及导出选区使用的 DPI"/>
               <TextBlock Text="DPI" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="5,0,6,0"/>
             </StackPanel>
+            <Grid>
+              <DockPanel x:Name="ReadBar">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button x:Name="QuickSave" Style="{DynamicResource Soft}" Content="导出" Margin="0,0,6,0" ToolTip="按右侧 DPI 导出图片（Ctrl+Shift+S）"/>
+              <ToggleButton x:Name="LensToggle" Style="{DynamicResource ToolToggle}" Content="放大镜" ToolTip="也可在图上按住 Shift 临时放大 3 倍"/>
+              <ToggleButton x:Name="SelectArea" Style="{DynamicResource ToolToggle}" Content="框选局部" Margin="4,0,0,0" ToolTip="拖动控制点调整大小，方向键移动，Shift 加方向键快移，Esc 退出"/>
+              <Border Background="{DynamicResource Hairline}" Width="1" Height="16" Margin="8,0"/>
+                </StackPanel>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <Button x:Name="Prev" Content="‹" Style="{DynamicResource Quiet}" FontFamily="Segoe UI" FontSize="22" Padding="4,0" Width="30" ToolTip="上一张（←）" AutomationProperties.Name="上一张"/>
               <TextBlock x:Name="Counter" FontFamily="Segoe UI" VerticalAlignment="Center" MinWidth="42" TextAlignment="Center"/>
@@ -88,9 +96,8 @@
               </Button>
               <CheckBox x:Name="AutoReload" Content="自动刷新" IsChecked="True" Margin="6,0,0,0" VerticalAlignment="Center" FontSize="13" ToolTip="外部保存当前文件时自动重载，保留缩放和选区"/>
             </StackPanel>
-          </DockPanel>
-        </Border>
-        <Border x:Name="MarkBar" Visibility="Collapsed" Style="{DynamicResource Card}" Margin="12,6,12,0" Padding="8,5">
+              </DockPanel>
+              <Border x:Name="MarkBar" Visibility="Collapsed">
           <DockPanel>
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
               <Button x:Name="UndoMark" Content="撤销" ToolTip="撤销上一个标注 (Ctrl+Z)" Style="{DynamicResource Quiet}"/>
@@ -103,17 +110,23 @@
             <ComboBox x:Name="MarkColor" Width="85" Margin="6,0" SelectedIndex="0" AutomationProperties.Name="标注颜色">
               <ComboBoxItem Content="红色"/><ComboBoxItem Content="蓝色"/><ComboBoxItem Content="绿色"/><ComboBoxItem Content="黑色"/>
             </ComboBox>
-            <TextBox x:Name="MarkText" MaxLength="80" Width="150" Visibility="Collapsed" Margin="0,0,8,0" ToolTip="输入标注，再单击图片放置" AutomationProperties.Name="标注内容"/>
+            <TextBox x:Name="MarkText" MaxLength="80" Width="108" Visibility="Collapsed" Margin="0,0,8,0" ToolTip="输入标注，再单击图片放置" AutomationProperties.Name="标注内容"/>
             <TextBlock x:Name="MarkHint" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
           </DockPanel>
         </Border>
+            </Grid>
+          </DockPanel>
+        </Border>
       </StackPanel>
-    <Border DockPanel.Dock="Bottom" Padding="18,0,12,9">
+    <Border DockPanel.Dock="Bottom" Padding="12,0,10,5">
       <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <StackPanel VerticalAlignment="Center">
           <TextBlock x:Name="Filename" FontWeight="SemiBold" FontSize="13" Text="未打开文件" TextTrimming="CharacterEllipsis"/>
-          <TextBlock x:Name="Status" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+          <DockPanel>
+            <TextBlock x:Name="DetailStatus" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" FontSize="12" Margin="8,0"/>
+            <TextBlock x:Name="Status" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="预览 DPI" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -124,12 +137,14 @@
           <TextBlock x:Name="Scale" Text="—" FontFamily="Segoe UI" MinWidth="48" TextAlignment="Center" VerticalAlignment="Center"/>
           <Button x:Name="Larger" Content="+" FontSize="18" Padding="4,0" Width="30" ToolTip="放大（Ctrl++）" AutomationProperties.Name="放大"/>
           <Border Background="{DynamicResource Hairline}" Width="1" Height="18" Margin="8,0"/>
+          <Button x:Name="ActualSize" Content="100%" Padding="6,2" Style="{DynamicResource Quiet}" ToolTip="100%（Ctrl+1）"/>
           <Button x:Name="Fit" Content="适应窗口" ToolTip="适应窗口（Ctrl+0）"/>
+          <ToggleButton x:Name="FocusMode" Style="{DynamicResource ToolToggle}" Content="专注" Margin="6,0,0,0" ToolTip="隐藏顶部工具和侧栏（F11），Esc 返回"/>
         </StackPanel>
       </Grid>
     </Border>
-    <DockPanel Margin="12,10">
-      <Border x:Name="GalleryPanel" DockPanel.Dock="Left" Style="{DynamicResource Card}" Visibility="Collapsed" Width="158" Margin="0,0,10,0" Padding="5">
+    <DockPanel Margin="10,6">
+      <Border x:Name="GalleryPanel" DockPanel.Dock="Left" Style="{DynamicResource Card}" Visibility="Collapsed" Width="144" Margin="0,0,6,0" Padding="5">
         <DockPanel>
           <TextBlock x:Name="GalleryTitle" DockPanel.Dock="Top" FontWeight="SemiBold" FontSize="13" Margin="7,6,0,8"/>
           <ListBox x:Name="Gallery" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource Ink}"
@@ -197,6 +212,7 @@
           <Border HorizontalAlignment="Center" VerticalAlignment="Center" Margin="22" Background="White" BorderBrush="#D3D4D8" BorderThickness="1">
             <Grid ClipToBounds="True">
               <Image x:Name="Picture" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" Focusable="True" FocusVisualStyle="{x:Null}"/>
+              <Canvas x:Name="DetailLayer" ClipToBounds="True" IsHitTestVisible="False" UseLayoutRounding="False" SnapsToDevicePixels="True"/>
               <Border x:Name="AuditLayer" IsHitTestVisible="False"/>
               <Border x:Name="MarkLayer" IsHitTestVisible="False"/>
               <Border x:Name="MarkDraft" IsHitTestVisible="False"/>

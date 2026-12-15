@@ -201,6 +201,7 @@ namespace EpsReader
                 if (px<=0&&r.Density.HasValue)
                     lines.Add((r.Low?"⚠ ":"")+T("内嵌位图 ","Embedded ")+r.Density.Value.ToString("0.#")+" DPI");
                 lines.Add((r.Small.Count>0?"⚠ ":"")+T("字号 ","Font ")+Audit.Value(r.Size,a.EstimateText));
+                if(r.ReviewSize)lines.Add(T("字号估值接近阈值，请复核。","Font estimate near limit. Please verify."));
                 lines.Add((r.Fine.Count>0?"⚠ ":"")+T("线宽 ","Stroke ")+Audit.Value(r.Stroke,a.EstimateLine));
             }
             if (lines.Count == 1) lines.Add(T("文字、描边及位图细节待核对","Check text, strokes and raster details manually"));

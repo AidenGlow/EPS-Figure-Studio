@@ -235,6 +235,22 @@ async function run(){
     await p.locator('#list .file-close').click()
     assert(await p.locator('#start').isVisible())
     assert.equal(await p.locator('#list').evaluate(el=>el.childElementCount),0)
+    // Force the separate large EPS interpreter while the network is disabled.
+    await p.evaluate(()=>{
+      const block=new Blob([('%'+'x'.repeat(1022)+'\n').repeat(1024)])
+      const file=new File(['%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 200 90\n%%EndComments\n',
+        ...Array(16).fill(block),'/MissingEquationFontXYZ findfont 20 scalefont setfont 10 40 moveto (test) show showpage\n%%EOF\n'],'private-big.eps')
+      const input=document.querySelector('#files'),transfer=new DataTransfer()
+      transfer.items.add(file);input.files=transfer.files
+      input.dispatchEvent(new Event('change'))
+    })
+    await ready()
+    assert.match(await p.innerText('#info'),/MissingEquationFontXYZ → Courier/)
+    await p.selectOption('#resolution','96')
+    await ready()
+    assert.match(await p.innerText('#info'),/MissingEquationFontXYZ → Courier/)
+    await p.locator('#list .file-close').click()
+    console.log('PASS offline large EPS, font fallback after zoom')
     await p.waitForTimeout(300)
     assert.equal(p.workers().length,0)
     const parts=Object.values((await p.evaluate(async()=>{await import('./offline-assets.js');return globalThis.figurePacks.packs}))).flatMap(pack=>pack.parts)

@@ -17,6 +17,9 @@ namespace EpsReader
         public double WidthPoints, HeightPoints;
         public int SourceWidth, SourceHeight, PageCount = 1;
         public BitmapSource Bitmap;
+        public bool AutoRecovered;
+        public bool ProtectedOrigin;
+        public string DocumentKey;
     }
 
     internal static class EpsRaster
@@ -27,6 +30,9 @@ namespace EpsReader
         const double MaxPixels = 16000000;
         static readonly Regex BoxLine = new Regex(
             @"(?:^|[\r\n])%%(HiResBoundingBox|BoundingBox):[ \t]*([^\r\n]*)",
+            RegexOptions.CultureInvariant);
+        static readonly Regex HeaderEnd = new Regex(
+            @"[\r\n](?:%%(?:EndComments|BeginPreview|BeginProlog|BeginSetup|BeginDocument|Page:)|[ \t]*[^%\s])",
             RegexOptions.CultureInvariant);
 
         public static double Fit(double widthPt, double heightPt, double areaW, double areaH)
@@ -41,13 +47,23 @@ namespace EpsReader
             start = 0;
             length = file.Length;
             var head = new byte[12];
-            if (file.Read(head, 0, head.Length) == head.Length && BitConverter.ToUInt32(head, 0) == 0xC6D3D0C5u)
+            int read = file.Read(head, 0, head.Length);
+            if (read >= 4 && BitConverter.ToUInt32(head, 0) == 0xC6D3D0C5u)
             {
+                if (read < head.Length) throw new InvalidDataException("EPS 二进制文件头损坏，无法定位图像数据。");
                 start = BitConverter.ToUInt32(head, 4);
                 length = BitConverter.ToUInt32(head, 8);
                 if (start < 12 || length <= 0 || start + length > file.Length)
                     throw new InvalidDataException("EPS 二进制文件头损坏，无法定位图像数据。");
             }
+            // Skip only a bounded, known transport prefix, never scan arbitrary binary data for %!PS.
+            file.Position = start;
+            var prefix = new byte[64];
+            int count = file.Read(prefix, 0, (int)Math.Min(length, prefix.Length));
+            int skip = count >= 3 && prefix[0] == 239 && prefix[1] == 187 && prefix[2] == 191 ? 3 : 0;
+            while (skip < count && "\x04\t\n\f\r ".IndexOf((char)prefix[skip]) >= 0) skip++;
+            start += skip;
+            length -= skip;
         }
 
         static string ReadPart(FileStream file, long start, int count)
@@ -60,42 +76,51 @@ namespace EpsReader
         static double[] GetBox(FileStream file, long start, long length)
         {
             int count = (int)Math.Min(HeaderLimit, length);
-            string header = ReadPart(file, start, count);
+            // Most EPS files declare their bounds within a few hundred bytes. Do not
+            // decode 128 KiB of embedded graphics on every thumbnail or zoom.
+            string header = ReadPart(file, start, Math.Min(4096, count));
             if (!header.StartsWith("%!PS", StringComparison.Ordinal))
                 throw new InvalidDataException("文件头与 EPS 格式不符，请检查文件是否完整。");
             // Stop before executable code or an embedded document can introduce another drawing's box.
-            var endHeader = Regex.Match(header, @"(?:\r\n|\r|\n)(?:%%(?:EndComments|BeginProlog|BeginSetup|BeginDocument|Page:)|[^%\s])");
+            var endHeader = HeaderEnd.Match(header);
+            if (!endHeader.Success && header.Length < count)
+            {
+                header = ReadPart(file, start, count);
+                endHeader = HeaderEnd.Match(header);
+            }
             if (endHeader.Success) header = header.Substring(0, endHeader.Index);
-            string trailer = null;
-            if (header.IndexOf("(atend)", StringComparison.OrdinalIgnoreCase) >= 0 || !BoxLine.IsMatch(header))
+            double[] normal = null, precise = null;
+            ReadBoxes(header, ref normal, ref precise);
+            bool deferred = header.IndexOf("(atend)", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (deferred || (normal == null && precise == null))
             {
                 string tail = ReadPart(file, start + length - count, count);
-                int marker = tail.LastIndexOf("%%Trailer", StringComparison.Ordinal);
-                trailer = marker >= 0 ? tail.Substring(marker) : tail;
+                // Some producers omit %%Trailer. Never substitute a child document's trailer.
+                int marker = Math.Max(tail.LastIndexOf("%%Trailer", StringComparison.Ordinal),
+                                      tail.LastIndexOf("%%EndDocument", StringComparison.Ordinal));
+                if (marker >= tail.LastIndexOf("%%BeginDocument", StringComparison.Ordinal))
+                    ReadBoxes(tail.Substring(Math.Max(0, marker)), ref normal, ref precise);
             }
-            double[] normal = null, precise = null;
-            foreach (string part in new[] {header, trailer})
-            {
-                if (part == null) continue;
-                foreach (Match match in BoxLine.Matches(part))
-                {
-                    var fields = match.Groups[2].Value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-                    if (fields.Length < 4) continue;
-                    var box = new double[4];
-                    bool valid = true;
-                    for (int i = 0; i < 4; i++)
-                        valid &= double.TryParse(fields[i], NumberStyles.Float, Inv, out box[i]) && Math.Abs(box[i]) <= 10000000;
-                    if (!valid || box[2] <= box[0] || box[3] <= box[1]) continue;
-                    if (match.Groups[1].Value == "HiResBoundingBox") precise = box;
-                    else normal = box;
-                }
-            }
-            var chosen = precise ?? normal;
-            if (chosen == null) throw new InvalidDataException("找不到有效的 EPS 图像边界（BoundingBox）。");
-            return chosen;
+            return precise ?? normal;
         }
 
-        static void StageInput(FileStream file, long start, long length, double[] box, string work, CancellationToken token)
+        static void ReadBoxes(string part, ref double[] normal, ref double[] precise)
+        {
+            foreach (Match match in BoxLine.Matches(part))
+            {
+                var fields = match.Groups[2].Value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                if (fields.Length < 4) continue;
+                var box = new double[4];
+                bool valid = true;
+                for (int i = 0; i < 4; i++)
+                    valid &= double.TryParse(fields[i], NumberStyles.Float, Inv, out box[i]) && Math.Abs(box[i]) <= 10000000;
+                if (!valid || box[2] <= box[0] || box[3] <= box[1]) continue;
+                if (match.Groups[1].Value == "HiResBoundingBox") precise = box;
+                else normal = box;
+            }
+        }
+
+        static void StageInput(FileStream file, long start, long length, double[] box, string work, CancellationToken token, bool recover, string prolog)
         {
             using (var output = File.Create(Path.Combine(work, "input.eps")))
             {
@@ -103,7 +128,11 @@ namespace EpsReader
                 var outer = new[] {Math.Floor(box[0]), Math.Floor(box[1]), Math.Ceiling(box[2]), Math.Ceiling(box[3])};
                 string coords = string.Join(" ", Array.ConvertAll(outer, n => n.ToString("0", Inv)));
                 string precise = string.Join(" ", Array.ConvertAll(box, n => n.ToString("0.########", Inv)));
-                byte[] header = Encoding.ASCII.GetBytes("%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: " + coords + "\n%%HiResBoundingBox: " + precise + "\n%%EndComments\n");
+                // Some print drivers reset the coordinate system inside an EPS.
+                // Preserve the enclosing page's offset and scale in Recovery only.
+                string reset = recover ? "/initmatrix [matrix currentmatrix /setmatrix load] cvx def\n" +
+                    "/initgraphics [/initgraphics load matrix currentmatrix /setmatrix load] cvx def\n" : "";
+                byte[] header = Encoding.ASCII.GetBytes("%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: " + coords + "\n%%HiResBoundingBox: " + precise + "\n%%EndComments\n" + reset + prolog);
                 output.Write(header, 0, header.Length);
                 file.Position = start;
                 var buffer = new byte[81920];
@@ -118,31 +147,57 @@ namespace EpsReader
             }
         }
 
-        static async Task<string> ReadDiagnostic(StreamReader reader)
+        static readonly Regex Replacement = new Regex(@"(?m)^Substituting font ([\w.+-]{1,100}) for ([\w.+-]{1,100})\.\r?$");
+        static async Task<string> ReadDiagnostic(StreamReader reader, Action<string> replacement)
         {
             var text = new StringBuilder();
             var buf = new char[1024];
+            string tail = "";
             int n;
             while ((n = await reader.ReadAsync(buf, 0, buf.Length).ConfigureAwait(false)) > 0)
+            {
                 if (text.Length < 2048) text.Append(buf, 0, Math.Min(n, 2048 - text.Length));
+                if (replacement == null) continue;
+                string lines = tail + new string(buf, 0, n);
+                int end = lines.LastIndexOf('\n') + 1;
+                if (end > 0)
+                    foreach (Match hit in Replacement.Matches(lines.Substring(0, end)))
+                        replacement(hit.Groups[2].Value + " → " + hit.Groups[1].Value);
+                tail = lines.Substring(Math.Max(end, lines.Length - 256));
+            }
             return text.ToString().Trim();
         }
 
-        internal static string RunTool(string exe, string work, string arguments, CancellationToken token)
+        static readonly SemaphoreSlim LargeJob = new SemaphoreSlim(1, 1);
+        internal static string RunTool(string exe, string work, string arguments, CancellationToken token, Action<string> replacement = null)
+        {
+            var input = new FileInfo(Path.Combine(work, "input.eps"));
+            bool large = exe == "gswin64c.exe" && input.Exists && input.Length >= 24L * 1024 * 1024;
+            if (large) LargeJob.Wait(token);
+            try
+            {
+                if (exe == "gswin64c.exe" && Directory.Exists(Path.Combine(work, "fonts")))
+                    arguments = "-sFONTPATH=fonts " + arguments;
+                return Execute(exe, work, arguments, token, replacement);
+            }
+            finally { if (large) LargeJob.Release(); }
+        }
+
+        static string Execute(string exe, string work, string arguments, CancellationToken token, Action<string> replacement)
         {
             var info = new ProcessStartInfo(Bundle.FilePath(exe)) {
                 Arguments = arguments,
                 WorkingDirectory = work, UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true
             };
-            foreach (var key in new[] {"GS_OPTIONS","GS_LIB","GS_DEVICE"}) info.EnvironmentVariables.Remove(key);
+            foreach (var key in new[] {"GS_OPTIONS","GS_LIB","GS_DEVICE","GS_FONTPATH"}) info.EnvironmentVariables.Remove(key);
             token.ThrowIfCancellationRequested();
             using (var proc = Process.Start(info))
             using (token.Register(delegate { try { if (!proc.HasExited) proc.Kill(); } catch (InvalidOperationException) { } }))
             {
                 proc.StandardInput.Close();
-                var stdout = ReadDiagnostic(proc.StandardOutput);
-                var stderr = ReadDiagnostic(proc.StandardError);
+                var stdout = ReadDiagnostic(proc.StandardOutput, replacement);
+                var stderr = ReadDiagnostic(proc.StandardError, replacement);
                 if (!proc.WaitForExit(60000))
                 {
                     try { proc.Kill(); } catch (InvalidOperationException) { }
@@ -167,6 +222,17 @@ namespace EpsReader
 
         public static Drawing Render(string path, double? zoom, double areaW, double areaH, double deviceScale, int previewDpi, CancellationToken token)
         {
+            return RenderCore(path,zoom,areaW,areaH,deviceScale,previewDpi,token,MaxPixels);
+        }
+
+        public static Drawing Overview(string path, double? zoom, double areaW, double areaH, double deviceScale, int previewDpi, CancellationToken token)
+        {
+            if (!FigureFiles.Document(path)) return Render(path,zoom,areaW,areaH,deviceScale,previewDpi,token);
+            return RenderCore(path,zoom,areaW,areaH,deviceScale,previewDpi,token,PreviewCache.LowMemory ? 700000 : 1300000);
+        }
+
+        static Drawing RenderCore(string path, double? zoom, double areaW, double areaH, double deviceScale, int previewDpi, CancellationToken token, double budget)
+        {
             if (!FigureFiles.Document(path))
             {
                 using (var page = new RasterPage(path, token, false,
@@ -187,13 +253,53 @@ namespace EpsReader
             }
             using (var input = new Input(path, token))
             {
-                var box = input.Box;
-                double scale = zoom ?? Fit(box.Width, box.Height, areaW, areaH);
-                double desired = previewDpi > 0 ? previewDpi / 72.0 : scale * deviceScale * 96 / 72;
-                double ratio = Math.Min(desired, Math.Min(MaxEdge / Math.Max(box.Width, box.Height), Math.Sqrt(MaxPixels / (box.Width * box.Height))));
-                return new Drawing { WidthPoints = box.Width, HeightPoints = box.Height, PageCount = input.PageCount,
-                    Bitmap = input.Pixels(ratio, false, token, previewDpi == 0) };
+                var result = Preview(input,zoom,areaW,areaH,deviceScale,previewDpi,token,budget);
+                if (input.CanProbe && White(result.Bitmap,token))
+                {
+                    // Re-open only for a blank preview. Never replace a valid
+                    // blank page or trim a drawing that intersects its canvas.
+                    try
+                    {
+                        using (var retry = new Input(path,token,true))
+                            if (retry.AutoRecovered && retry.Fingerprint(token) == input.Fingerprint(token))
+                                return Preview(retry,zoom,areaW,areaH,deviceScale,previewDpi,token,budget);
+                    }
+                    catch (IOException) { }
+                    catch (InvalidDataException) { }
+                    catch (TimeoutException) { }
+                }
+                return result;
             }
+        }
+
+        static Drawing Preview(Input input, double? zoom, double areaW, double areaH, double deviceScale, int previewDpi, CancellationToken token, double budget)
+        {
+            var box = input.Box;
+            double scale = zoom ?? Fit(box.Width, box.Height, areaW, areaH);
+            double desired = previewDpi > 0 ? previewDpi / 72.0 : scale * deviceScale * 96 / 72;
+            double ratio = Math.Min(desired, Math.Min(MaxEdge / Math.Max(box.Width, box.Height), Math.Sqrt(budget / (box.Width * box.Height))));
+            if (budget < MaxPixels) ratio = Math.Min(ratio,1200.0/72);
+            return new Drawing { WidthPoints = box.Width, HeightPoints = box.Height, PageCount = input.PageCount,
+                DocumentKey = input.Fingerprint(token),
+                AutoRecovered = input.AutoRecovered, ProtectedOrigin = input.ProtectedOrigin,
+                Bitmap = input.Pixels(ratio, false, token, previewDpi == 0) };
+        }
+
+        static bool White(BitmapSource bitmap, CancellationToken token)
+        {
+            int step = bitmap.Format == System.Windows.Media.PixelFormats.Bgr32 ? 4 : 3;
+            if (step==3 && bitmap.Format != System.Windows.Media.PixelFormats.Bgr24) return false;
+            int stride = bitmap.PixelWidth*step, rows = Math.Max(1,32768/stride);
+            var data = new byte[stride*rows];
+            for (int y=0; y<bitmap.PixelHeight; y+=rows)
+            {
+                token.ThrowIfCancellationRequested();
+                int n = Math.Min(rows,bitmap.PixelHeight-y);
+                bitmap.CopyPixels(new Int32Rect(0,y,bitmap.PixelWidth,n),data,stride,0);
+                for (int i=0;i<n*stride;i+=step)
+                    if (data[i]!=255 || data[i+1]!=255 || data[i+2]!=255) return false;
+            }
+            return true;
         }
 
         internal sealed class Input : IDisposable
@@ -203,12 +309,21 @@ namespace EpsReader
             readonly long start, length;
             readonly double[] bounds;
             readonly PreparedPage prepared;
+            readonly EpsFonts fonts = EpsFonts.Current;
+            public readonly bool AutoRecovered;
+            public readonly bool ProtectedOrigin;
+            readonly string[] aliases;
+            readonly string prolog;
+            public bool Outline { get { return !IsPdf && fonts.Mode == 1; } }
+            bool normalized;
             string digest;
             public readonly Rect Box;
             public readonly bool IsPdf;
             public readonly int PageCount = 1;
 
-            public Input(string path, CancellationToken token)
+            public bool CanProbe { get { return !IsPdf && !AutoRecovered && fonts.Mode != 2; } }
+            public Input(string path, CancellationToken token) : this(path,token,false) { }
+            internal Input(string path, CancellationToken token, bool probeBlank)
             {
                 token.ThrowIfCancellationRequested();
                 file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
@@ -241,10 +356,64 @@ namespace EpsReader
                         return;
                     }
                     GetPostScriptRange(file, out start, out length);
-                    bounds = GetBox(file, start, length);
+                    aliases = fonts.Alternatives(path);
+                    prolog = EpsFonts.Prolog(aliases);
+                    bounds = fonts.Mode == 2 ? null : GetBox(file, start, length);
+                    AutoRecovered = bounds == null && fonts.Mode != 2;
+                    if (bounds == null) bounds = RecoverBounds(token);
+                    else
+                    {
+                        double[] ink = null;
+                        bool known;
+                        lock (fonts.Bounds) known = fonts.Bounds.Count > 0;
+                        if (probeBlank) ink = RecoverBounds(token);
+                        else if (known)
+                        {
+                            var id = Fingerprint(token);
+                            lock (fonts.Bounds) fonts.Bounds.TryGetValue(id,out ink);
+                        }
+                        if (ink != null && (ink[2]<bounds[0] || ink[3]<bounds[1] || ink[0]>bounds[2] || ink[1]>bounds[3]))
+                        {
+                            bounds = ink; AutoRecovered = true;
+                        }
+                        else if (bounds[0] != 0 || bounds[1] != 0)
+                            ProtectedOrigin = Regex.IsMatch(ReadPart(file,start,(int)Math.Min(length,4096)),
+                                @"\A(?:%[^\r\n]*[\r\n]+[ \t]*)+(?:initgraphics|initmatrix)(?=\s)");
+                    }
                     Box = new Rect(bounds[0], bounds[1], bounds[2] - bounds[0], bounds[3] - bounds[1]);
                 }
                 catch { Dispose(); throw; }
+            }
+
+            double[] RecoverBounds(CancellationToken token)
+            {
+                if (!ReadPart(file, start, 4).StartsWith("%!PS", StringComparison.Ordinal))
+                    throw new InvalidDataException("文件头与 EPS 格式不符。");
+                string key = Fingerprint(token);
+                double[] cached;
+                lock (fonts.Bounds) if (fonts.Bounds.TryGetValue(key, out cached)) return cached;
+                using (var probe = new ScratchFolder())
+                {
+                    StageInput(file, start, length, new double[] {0,0,16384,16384}, probe.Path, token, true, prolog);
+                    fonts.Stage(probe.Path);
+                    string log = RunTool("gswin64c.exe", probe.Path, Common +
+                        "-dFIXEDMEDIA -sDEVICE=bbox -r144 -dDEVICEWIDTHPOINTS=16384 -dDEVICEHEIGHTPOINTS=16384 " +
+                        "-c \"8192 8192 translate\" -f input.eps -c showpage", token);
+                    double[] normal = null, precise = null;
+                    ReadBoxes(log, ref normal, ref precise);
+                    var box = precise ?? normal;
+                    if (box == null || box[0] <= 0 || box[1] <= 0 || box[2] >= 16384 || box[3] >= 16384)
+                        throw new InvalidDataException(Language.T("无法安全重算 EPS 边界，内容为空或超出探测范围。请切回标准模式。",
+                            "EPS bounds are empty or outside the recovery area. Switch to Standard mode."));
+                    // Keep a one-point guard for antialiased strokes.
+                    var measured = new[] { box[0]-8193, box[1]-8193, box[2]-8191, box[3]-8191 };
+                    lock (fonts.Bounds)
+                    {
+                        if (fonts.Bounds.Count >= 64) fonts.Bounds.Clear();
+                        fonts.Bounds[key] = measured;
+                    }
+                    return measured;
+                }
             }
 
             public string Fingerprint(CancellationToken token)
@@ -265,6 +434,7 @@ namespace EpsReader
                     }
                     hash.TransformFinalBlock(buffer, 0, 0);
                     digest = Convert.ToBase64String(hash.Hash);
+                    if (!IsPdf && (fonts.Count != 0 || fonts.Mode == 2 || aliases.Length != 0)) digest += "|" + fonts.Key + "|" + prolog;
                     return digest;
                 }
             }
@@ -283,17 +453,61 @@ namespace EpsReader
             public BitmapSource Pixels(double ratio, bool transparent, CancellationToken token, bool autoPreview = false)
             {
                 token.ThrowIfCancellationRequested();
-                int width = Math.Max(1, (int)Math.Round(Box.Width * ratio));
-                int height = Math.Max(1, (int)Math.Round(Box.Height * ratio));
+                int width = ExportLayout.Pixels(Box.Width * ratio);
+                int height = ExportLayout.Pixels(Box.Height * ratio);
                 string dpi = (ratio * 72).ToString("0.########", Inv);
                 string key = string.Format(Inv, "{0}|{1}x{2}|{3}|{4}", Fingerprint(token), width, height, dpi, transparent);
-                string autoSource = autoPreview && !transparent ? digest : null;
+                if (AutoRecovered) key += "|recovered";
+                string autoSource = autoPreview && !transparent ? digest + (AutoRecovered ? "|recovered" : "") : null;
                 var bitmap = PreviewCache.Find(key, autoSource, ratio);
                 if (bitmap != null) { token.ThrowIfCancellationRequested(); return bitmap; }
-                bitmap = RenderStaged(StagedPath(token), width, height, dpi, transparent, IsPdf, token);
+                PreviewCache.Reserve(4L * width * height);
+                string folder = DetailPage(Fingerprint(token),token);
+                bitmap = ReadBitmap(RenderPage(folder,width,height,Math.Max(1,(int)Math.Round(ratio*72)),transparent,false,token));
                 token.ThrowIfCancellationRequested();
                 PreviewCache.Add(key, autoSource, ratio, bitmap);
                 return bitmap;
+            }
+
+            // Prepare one reusable page for the current viewport session. Keep
+            // vector text and crop semantics independent of export settings.
+            public string DetailPage(string expectedKey, CancellationToken token)
+            {
+                if (expectedKey != Fingerprint(token)) throw new InvalidDataException("The preview source changed.");
+                string path = StagedPath(token);
+                if (!IsPdf && !normalized)
+                {
+                    Normalize(path,null,token);
+                    normalized = true;
+                }
+                return path;
+            }
+
+            public BitmapSource DirectReference(double scale, CancellationToken token)
+            {
+                return RenderStaged(StagedPath(token), ExportLayout.Pixels(Box.Width*scale),
+                    ExportLayout.Pixels(Box.Height*scale),(scale*72).ToString(Inv),false,IsPdf,token);
+            }
+
+            // Direct Ghostscript reference used by the tile regression tests.
+            // Pixel coordinates refer to the rounded full raster, starting at top left.
+            public BitmapSource Tile(int dpi, int x, int y, int width, int height, CancellationToken token)
+            {
+                if (IsPdf || dpi < 1 || dpi > 1200 || width < 1 || height < 1 ||
+                    width > 1024 || height > 1024 || x < 0 || y < 0)
+                    throw new ArgumentOutOfRangeException("tile");
+                double scale = dpi / 72.0;
+                int w = ExportLayout.Pixels(Box.Width * scale), h = ExportLayout.Pixels(Box.Height * scale);
+                if (x > w-width || y > h-height) throw new ArgumentOutOfRangeException("tile");
+                const int guard = 4;
+                int left = Math.Max(0,x-guard), top = Math.Max(0,y-guard);
+                int right = Math.Min(w,x+width+guard), bottom = Math.Min(h,y+height+guard);
+                string shift = string.Format(Inv, "-c \"{0:0.############} {1:0.############} translate\" ",
+                    -Box.X-left/scale, -Box.Y-(h-bottom)/scale);
+                var block = RenderStaged(StagedPath(token),right-left,bottom-top,dpi.ToString(Inv),false,false,token,shift);
+                var crop = new CroppedBitmap(block, new Int32Rect(x-left,y-top,width,height));
+                crop.Freeze();
+                return crop;
             }
 
             public Rect Stage(string folder, Rect? selection, CancellationToken token)
@@ -309,7 +523,8 @@ namespace EpsReader
                     double w = b[2] - b[0], h = b[3] - b[1];
                     b = new[] { b[0] + w * r.Left, b[3] - h * r.Bottom, b[0] + w * r.Right, b[3] - h * r.Top };
                 }
-                StageInput(file, start, length, b, folder, token);
+                StageInput(file, start, length, b, folder, token, fonts.Mode == 2 || AutoRecovered || ProtectedOrigin, prolog);
+                fonts.Stage(folder);
                 file.Dispose(); file = null;
                 return new Rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
             }
@@ -318,6 +533,12 @@ namespace EpsReader
             {
                 if (file != null) file.Dispose();
                 if (work != null) work.Dispose();
+            }
+
+            public void ReportAlternatives(Action<string> report)
+            {
+                if (report != null && aliases != null)
+                    foreach (string name in aliases) report(name + " → " + EpsFonts.Alternative(name));
             }
         }
 
@@ -374,6 +595,21 @@ namespace EpsReader
             }
         }
 
+        // A single EPS conversion policy for overview, tile server, inspection and export.
+        static void Normalize(string folder, Action<string> report, CancellationToken token)
+        {
+            string args = Common + "-dEPSCrop -sDEVICE=pdfwrite -dAutoRotatePages=/None " +
+                "-dEmbedAllFonts=true -dSubsetFonts=true -sOutputFile=page.pdf -c \"<< /NeverEmbed [] >> setdistillerparams\" -f input.eps";
+            RunTool("gswin64c.exe",folder,report == null ? args : args.Replace("-q ",""),token,report);
+        }
+
+        static string RenderPage(string folder,int w,int h,int dpi,bool alpha,bool placed,CancellationToken token)
+        {
+            ExportLayout.CheckRaster(w,h);
+            FigureFiles.Tool(folder,string.Format(Inv,"raster {0} {1} {2} {3} {4}",w,h,dpi,alpha?1:0,placed?1:0),token);
+            return Path.Combine(folder,"render.png");
+        }
+
         internal static string RenderExport(Input input, ScratchFolder work, ExportOptions options, Rect? selection, CancellationToken token)
         {
             string device;
@@ -388,25 +624,37 @@ namespace EpsReader
                 case "bmp": device = "bmp16m"; break;
                 default: throw new ArgumentException("不支持此输出格式。");
             }
-            var original = input.IsPdf ? input.Box : input.Stage(work.Path, selection, token);
+            // Outlining and EPS round trips retain the native PostScript writer.
+            bool viaPage = input.IsPdf || (options.Codec != "eps" &&
+                !(input.Outline && options.DocumentOutput && options.FontReplacement == null));
+            if (viaPage && !input.IsPdf)
+            {
+                input.Stage(work.Path,null,token);
+                input.ReportAlternatives(options.FontReplacement);
+                Normalize(work.Path,options.FontReplacement,token);
+            }
+            var original = viaPage ? input.Box : input.Stage(work.Path, selection, token);
             string folder = input.IsPdf ? input.StagedPath(token) : work.Path;
-            if (input.IsPdf && selection.HasValue)
+            if (viaPage && selection.HasValue)
             {
                 Rect r = selection.Value;
                 original = new Rect(r.Left * original.Width, (1 - r.Bottom) * original.Height,
                     r.Width * original.Width, r.Height * original.Height);
             }
-            var layout = Plan(original, options, folder, input.IsPdf, token);
+            var layout = Plan(original, options, folder, viaPage, token);
             bool adjusted = options.Trim || options.WidthMm > 0;
             string file = "input.eps";
             string args = Common + "-sDEVICE=" + device + " -sOutputFile=result ";
-            if (input.IsPdf)
+            if (viaPage)
             {
                 bool place = adjusted || selection.HasValue;
                 if (place) FigureFiles.PlacePdf(folder, input.Box, layout, token);
                 string page = Path.Combine(folder, place ? "output.pdf" : "page.pdf");
                 if (options.Extension == "pdf") return page;
                 if (options.Extension == "svg") return SvgFromPdf(work.Path, page, token);
+                // Keep very large exports on the banded Ghostscript device to bound memory.
+                if (device.StartsWith("png",StringComparison.Ordinal) && (long)layout.PixelsX*layout.PixelsY <= 16000000)
+                    return RenderPage(folder,layout.PixelsX,layout.PixelsY,options.Dpi,options.Transparent,place,token);
                 file = "input.pdf";
                 File.Copy(page, Path.Combine(work.Path, file));
                 args += "-dUseCropBox ";
@@ -427,9 +675,17 @@ namespace EpsReader
             if (!options.DocumentOutput)
             {
                 ExportLayout.CheckRaster(layout.PixelsX, layout.PixelsY);
+                if ((long)layout.PixelsX*layout.PixelsY >= 16000000 && (options.Codec=="tif" || options.Codec=="png"))
+                    args += "-dMaxBitmap=8388608 -dBufferSpace=8388608 -dNumRenderingThreads=1 ";
                 args += string.Format(Inv, "-dFIXEDMEDIA -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -g{0}x{1} -r{2} ", layout.PixelsX, layout.PixelsY, options.Dpi);
             }
-            RunTool("gswin64c.exe", work.Path, args + "-f " + file, token);
+            if (input.Outline && options.DocumentOutput && options.FontReplacement == null)
+                args += "-dNoOutputFonts ";
+            if (options.DocumentOutput && !input.IsPdf)
+                args += "-dEmbedAllFonts=true -dSubsetFonts=true -c \"<< /NeverEmbed [] >> setdistillerparams\" ";
+            if (options.FontReplacement != null) args = args.Replace("-q ", "");
+            input.ReportAlternatives(options.FontReplacement);
+            RunTool("gswin64c.exe", work.Path, args + "-f " + file, token, options.FontReplacement);
             token.ThrowIfCancellationRequested();
             string result = Path.Combine(work.Path, "result");
             if (options.Codec == "eps") return FrameEps(result, layout, token);
@@ -470,15 +726,20 @@ namespace EpsReader
             return Path.Combine(folder, "output.svg");
         }
 
-        static BitmapSource RenderStaged(string work, int width, int height, string dpi, bool transparent, bool pdf, CancellationToken token)
+        static BitmapSource RenderStaged(string work, int width, int height, string dpi, bool transparent, bool pdf, CancellationToken token, string shift = null)
         {
             string device = transparent ? "pngalpha" : "bmp16m";
-            RunTool("gswin64c.exe", work, Common + (pdf ? "-dUseCropBox " : "-dEPSCrop ") + string.Format(Inv,
-                "-dFIXEDMEDIA -sDEVICE={0} -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -g{1}x{2} -r{3} -sOutputFile=result -f {4}",
-                device, width, height, dpi, pdf ? "page.pdf" : "input.eps"), token);
+            RunTool("gswin64c.exe", work, Common + (shift != null ? "" : pdf ? "-dUseCropBox " : "-dEPSCrop ") + string.Format(Inv,
+                "-dFIXEDMEDIA -sDEVICE={0} -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -g{1}x{2} -r{3} -sOutputFile=result {4}-f {5}",
+                device, width, height, dpi, shift, pdf ? "page.pdf" : "input.eps"), token);
             token.ThrowIfCancellationRequested();
+            return ReadBitmap(Path.Combine(work,"result"));
+        }
+
+        static BitmapSource ReadBitmap(string path)
+        {
             var bitmap = new BitmapImage();
-            using (var stream = File.OpenRead(Path.Combine(work, "result")))
+            using (var stream = File.OpenRead(path))
             {
                 bitmap.BeginInit();
                 bitmap.CacheOption = BitmapCacheOption.OnLoad;

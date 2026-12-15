@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {read,write} from './session.js'
 const labels={
+  "阅读":"Read","标注":"Annotate","对比":"Compare","转换":"Convert","侧栏":"Panels","专注":"Focus",
+  "直接保存到文件…":"Save directly…","正在保存…":"Saving…","已保存":"Saved",
+  "专注模式（F11），Esc 返回":"Focus (F11) · Esc to return","收起或恢复侧栏（Alt+B）":"Toggle panels (Alt+B)",
+  "适应窗口（Ctrl+0）":"Fit (Ctrl+0)","预览原像素（Ctrl+1）":"Preview pixels (Ctrl+1)",
   "导出": "Export",
   "请先输入标注文字": "Enter annotation text first",
   "标注颜色": "Color",
@@ -61,6 +65,10 @@ const labels={
   "文字标注": "Text",
   "撤销": "Undo",
   "高亮": "Highlight",
+  "精确比较": "Exact",
+  "视觉比较 · 10": "Visual · 10",
+  "视觉比较 · 30": "Visual · 30",
+  "视觉比较 · 50": "Visual · 50",
   "等宽": "Match width",
   "上一处": "Previous",
   "下一处": "Next",
@@ -135,7 +143,7 @@ const labels={
   "图片和文件名不会上传。转换在本机浏览器内完成，网页不持久保存图片。清空或离开页面会终止任务并释放引用。你主动保存的下载和剪贴板内容由系统管理。": "Files and names stay local. Clearing or leaving ends jobs and releases references. Downloads and clipboard items remain under your control.",
   "滚轮缩放，拖动平移，双击适应窗口。选择框选、测距或标注后拖动画布。再打开一张图可对比，可用滑块叠加或高亮差异。编辑仅在当前会话保留。": "Scroll to zoom, drag to pan, double click to fit. Choose a tool to annotate or measure. Compare two files using blend or highlights. Edits last for this session.",
   "PDF 可以翻页，TIFF 和动图取首帧。画布编辑输出为 8 位，JPEG 有损，GIF 限 256 色。字体替代、透明度和色彩可能影响结果。复杂图元和超大图片请用 Windows 版。": "Browse PDF pages. TIFF and animation use the first frame. Canvas output is 8-bit. JPEG is lossy and GIF uses up to 256 colors. Complex metafiles may require Windows.",
-  "最多 40 个文件，每个 50 MiB。栅格导出上限 2400 万像素，ZIP 内容合计上限 100 MiB。预览根据设备限制像素，实际 DPI 见体检栏。PDF、EPS 的矢量裁切可能保留框外对象，请勿用于遮盖敏感内容。": "40 files, 50 MiB each. Up to 24 MP per raster export and 100 MiB per ZIP. Vector crops can retain objects outside the frame. Never use them for redaction.",
+  "最多 40 个文件。EPS 上限 96 MiB，其他格式或节省内存模式为 50 MiB。栅格导出上限 2400 万像素，ZIP 内容合计上限 100 MiB。预览根据设备限制像素，实际 DPI 见体检栏。PDF、EPS 的矢量裁切可能保留框外对象，请勿用于遮盖敏感内容。": "40 files. EPS up to 96 MiB, other formats or low-memory mode up to 50 MiB. Up to 24 MP per raster export and 100 MiB per ZIP. Vector crops can retain objects outside the frame. Never use them for redaction.",
   "Ctrl + O 打开，Ctrl + S 保存，Ctrl + C 复制，Ctrl + Z 撤销，Ctrl + 0 适应。Shift 临时放大。方向键微调选区，按住 Shift 每次移动 10 像素。Page Up / Down 翻图。": "Ctrl+O open, Ctrl+S save, Ctrl+C copy, Ctrl+Z undo, Ctrl+0 fit. Hold Shift for the loupe. Nudge with arrows, Shift for 10 px. Page Up/Down switches files.",
   "© 2026 AidenGlow。可按 AGPLv3 修改和再分发，不提供担保。": "© 2026 AidenGlow. You may modify and redistribute under AGPLv3. No warranty.",
   "完整源码、依赖及许可 ↗": "Source and licenses ↗",
@@ -150,6 +158,23 @@ const labels={
   "最低位图分辨率": "Min. resolution",
   "最小字号": "Min. type",
   "解析字体": "Fonts",
+  "EPS 字体替换": "EPS font substitutions",
+  "渲染提示": "Rendering check",
+  "定位替换字体": "Locate substitution",
+  "匹配当前 EPS 的本机字体": "Match local fonts for current EPS",
+  "标准 · 保留文字": "Standard · Keep text",
+  "公式转曲 · EPS 矢量导出": "Outline text · EPS vector exports",
+  "兼容修复 · 重算图像边界": "Recovery · Recalculate bounds",
+  "本页所有 EPS 生效。转曲前请先核对替换字体，转曲后文字无法编辑。兼容修复会改变留白。": "All EPS files in this tab. Check substitutions before outlining. Outlined text is not editable. Recovery changes margins.",
+  "预览近乎空白，请核对边界或尝试兼容修复。": "Nearly blank. Check the bounds or try Recovery.",
+  "大面积近黑，请核对填充和底色。": "Large dark area. Check fills and background.",
+  "图形触及画布边缘，请核对是否被裁切。": "Artwork touches an edge. Check for clipping.",
+  "无法安全重算 EPS 边界，请检查内容或切回标准模式。": "Could not recover EPS bounds. Check artwork or switch to Standard mode.",
+  "EPS 补充字体": "EPS fonts",
+  "选择 TTF…": "Select TTF…",
+  "清除字体": "Clear fonts",
+  "仅本页有效，按字体内部名称匹配。请选择允许嵌入的可信字体，最多 12 个，共 16 MiB。": "This tab only. Matched by internal name. Choose trusted fonts licensed for embedding, up to 12 files and 16 MiB total.",
+  "请选择标准 TTF 字体，最多 12 个，合计不超过 16 MiB。": "Select up to 12 TrueType fonts (.ttf), 16 MiB total.",
   "色彩": "Color",
   "文件 DPI": "Source DPI",
   "位图覆盖": "Image area",
@@ -183,10 +208,108 @@ const labels={
   "改用 ZIP 下载": "Switch to ZIP",
   "批量写入所选目录": "Export to folder"
 }
-const fragments={'处理中':'Working','有效分辨率':'Effective resolution','预览缓存':'Preview cache','已刷新':'Reloaded','⚠ 请核对字体嵌入':'⚠ Check font embedding','⚠ 排版后字号过小':'⚠ Small text','⚠ 排版后线宽过细':'⚠ Thin lines','⚠ 导出 DPI 低于目标':'⚠ DPI below target','对比 · ':'Compare · ','在图上拖动以':'Drag to use ','处理失败 · ':'Failed · ','正在本机解析页面…':'Parsing locally…','正在本机加载 Ghostscript 并处理 ':'Ghostscript · ','叠加比例':'Blend','约 ':'≈ ',' 个':' objects','不写入 DPI。':'No density tag.','有损压缩。':'Lossy compression.','导出包含模拟色彩。':'Simulated colors included.'}
+const additions={
+  "已取消，可点击文件重新预览": "Cancelled. Select a file to preview it again.",
+  "任务超时，请尝试较小的文件或降低 DPI": "Timed out. Try a smaller file or lower DPI.",
+  "已取消": "Cancelled",
+  "请检查文件格式": "Check the file format",
+  "SVG 整页过大，请降低 DPI": "SVG page too large. Lower the DPI.",
+  "处理超时，请检查文件或网络": "Timed out. Check the file or connection.",
+  "渲染组件加载失败，请刷新页面": "Renderer unavailable. Reload this page.",
+  "已跳过 ": "Skipped ",
+  " 个不支持或超限的文件": " unsupported or oversized files",
+  "无法读取拖入目录，请使用打开文件夹": "Cannot read this folder. Use Open folder instead.",
+  "打开示例…": "Opening example…",
+  "示例暂时无法访问": "Example unavailable",
+  "频率响应.eps": "Frequency response.eps",
+  "未生成预览，点击文件可重试": "No preview. Select the file to retry.",
+  "浮点预览": "Float preview",
+  "0–1 线性灰阶，超出范围按有限值拉伸": "Linear grayscale from 0 to 1, scaled to finite values outside that range",
+  "有效分辨率 ": "Effective resolution ",
+  "叠加比例 ": "Blend ",
+  " px（导出）": " px at export",
+  "⚠ 编辑、缩放或转码将降为 8 位。": "⚠ Editing, scaling or conversion reduces depth to 8 bits.",
+  "差异_": "Changes_",
+  "选区_": "Selection_",
+  "已保存 · ": "Saved · ",
+  " 个条带": " bands",
+  "正在复制…": "Copying…",
+  "无法写入剪贴板，请检查权限": "Cannot write to clipboard. Check permissions.",
+  "同名文件过多": "Too many files with the same name",
+  "当前浏览器请使用 ZIP 下载": "Use ZIP in this browser",
+  "开始批量处理…": "Starting batch…",
+  "ZIP 容量已满，请分批或直接写入目录": "ZIP size limit reached. Split the batch or export to a folder.",
+  "科研图阅_": "Figures_",
+  " 项，见进度列表": " items. See progress.",
+  "请调整拼版尺寸或 DPI": "Adjust the layout or DPI.",
+  "正在准备 ": "Preparing ",
+  "，首次使用需要下载…": ". Download required on first use…",
+  " · 已下载 ": " · Downloaded ",
+  " 个分块": " chunks",
+  "图片过大，请降低 DPI、缩小选区或使用 Windows 版": "Image too large. Lower the DPI, crop or use the Windows app.",
+  "Ghostscript 转换失败，请检查源文件及字体": "Ghostscript failed. Check the file and fonts.",
+  "未生成有效页面": "No valid page produced",
+  "请先在本机解除 PDF 密码保护": "Unlock the PDF locally first",
+  "无效页面尺寸": "Invalid page size",
+  "留白超过目标尺寸": "Margins exceed target size",
+  "SVG 页面头无效": "Invalid SVG header",
+  "分带导出 ": "Exporting bands ",
+  "无法解码此文件": "Cannot decode file",
+  "新版本准备中，请在资源下载后关闭所有工作台窗口再打开。": "Preparing update. Close all workspaces after the download, then reopen.",
+  "浏览器未启用离线支持": "Offline mode unavailable in this browser",
+  "离线组件下载中 · ": "Caching offline components · ",
+  "已有更新，关闭所有工作台窗口后重新打开即可生效。": "Update ready. Close all workspaces, then reopen.",
+  "离线安装失败，请检查网络后重试。": "Offline installation failed. Check the network and retry.",
+  "无法确定图片尺寸": "Unknown image size",
+  "请增加宽度或减少留白": "Increase the width or reduce margins",
+  "留白过大": "Margins too large",
+  "解码数据超过限制": "Decoded data exceeds the limit",
+  "原色输出超过限制或像素类型不支持": "Unsupported pixel format or lossless conversion limit exceeded",
+  "PNG 数据不完整": "Incomplete PNG",
+  "未知 PNG 滤波器": "Unknown PNG filter",
+  "TIFF LZW 数据无效": "Invalid TIFF LZW data",
+  "TIFF 条带过多": "Too many TIFF strips",
+  "TIFF 条带不完整": "Incomplete TIFF strips",
+  "TIFF 条带长度与图像尺寸不符": "TIFF strip length does not match image dimensions",
+  "TIFF 数据不完整": "Incomplete TIFF",
+  "暂不支持这种浮点 TIFF 布局，请另存为单通道条带 TIFF": "Unsupported floating-point TIFF layout. Save as single-channel strips.",
+  "不支持该位深、通道或压缩方式的直通转换，请用桌面版，或关闭原色保留": "Unsupported depth, channels or compression. Use the desktop app or disable source preservation.",
+  "WebP 编码失败": "WebP encoding failed",
+  "浏览器不支持该输出格式": "Output format unavailable in this browser",
+  "细化中": "Refining",
+  "局部高清": "Detail",
+  "已回退到整图预览": "Using full preview",
+  "工作区": "Workspace",
+  "切换浅色或深色": "Toggle light or dark mode",
+  "缩小": "Zoom out",
+  "放大": "Zoom in",
+  "画布工具": "Canvas tool",
+  "叠加比例": "Blend",
+  "差异阈值": "Difference threshold",
+  "上一页": "Previous page",
+  "下一页": "Next page",
+  "色觉模拟": "Color vision simulation",
+  "预览 DPI": "Preview DPI",
+  "在线打开 EPS、PDF、SVG 与 TIFF 图片｜科研图阅网页版": "Figure Viewer · EPS, PDF, SVG and TIFF",
+  "安装应用": "Install app",
+  "可断网打开此页面。": "This page is available offline.",
+  "更新就绪": "Update ready",
+  "大图直接写入所选文件，减少下载缓存": "Save large images directly to disk",
+  "自动检查网页更新，关闭所有工作台后启用新版。": "Updates are checked automatically and applied after all workspaces close.",
+  "最多 40 个文件。EPS 上限 96 MiB，其他格式或节省内存模式为 50 MiB。常规栅格导出上限 2400 万像素。简单 PNG / TIFF 分带导出可达 4800 万像素，直接写入可达 1.2 亿像素，单边上限 16384。大图的矢量边缘抗锯齿可能略有差异，ZIP 内容合计上限 100 MiB。预览根据设备限制像素，实际 DPI 见体检栏。PDF、EPS 的矢量裁切可能保留框外对象，请勿用于遮盖敏感内容。": "Up to 40 files. EPS up to 96 MiB, others or low memory mode up to 50 MiB. Standard raster output up to 24 MP. Simple PNG and TIFF exports support up to 48 MP, or 120 MP directly to disk. Maximum side 16,384 pixels. Large vector edges may vary slightly. ZIP limit 100 MiB. See Inspect for actual preview DPI. Cropped PDF or EPS files may retain hidden objects. Do not use cropping to redact sensitive data."
+}
+Object.assign(labels,additions)
+const fragments={
+  ...additions,
+  '无法确认生成的 EPS 画布边界。':'Cannot verify the exported EPS page bounds.',
+  'EPS 二进制文件头损坏，无法定位图像数据。':'Invalid EPS binary header. Cannot locate the PostScript data.',
+  '文件头与 EPS 格式不符，请检查文件是否完整。':'Invalid EPS header. Check that the file is complete.',
+  '找不到有效的 EPS 图像边界（BoundingBox）。':'No valid EPS bounding box was found.',
+  '处理中':'Working','有效分辨率':'Effective resolution','预览缓存':'Preview cache','已刷新':'Reloaded','⚠ 请核对字体嵌入':'⚠ Check font embedding','⚠ 排版后字号过小':'⚠ Small text','⚠ 排版后线宽过细':'⚠ Thin lines','⚠ 导出 DPI 低于目标':'⚠ DPI below target','对比 · ':'Compare · ','在图上拖动以':'Drag to use ','处理失败 · ':'Failed · ','正在本机解析页面…':'Parsing locally…','正在本机加载 Ghostscript 并处理 ':'Ghostscript · ','叠加比例':'Blend','约 ':'≈ ',' 个图像对象':' image objects','不写入 DPI。':'No density tag.','有损压缩。':'Lossy compression.','导出包含模拟色彩。':'Simulated colors included.'}
 export function language(locale){
   let original=new WeakMap();const button=document.getElementById('lang')
   let english=locale==='en'||read('english',false)
+  const replacements=Object.entries(fragments).sort(([a],[b])=>b.length-a.length)
   function render(node){
     if(node.nodeType===3){
       if(node.parentElement?.closest('#name,#list,#tabs,#progress,#lang,script,style'))return
@@ -197,13 +320,13 @@ export function language(locale){
       }
       if(!/[\u4e00-\u9fff]/.test(t)||original.has(node))return
       let value=Object.hasOwn(labels,t.trim())?t.replace(t.trim(),labels[t.trim()]):t
-      for(const [a,b] of Object.entries(fragments))value=value.replaceAll(a,b)
+      if(t===value)for(const [a,b] of replacements)value=value.replaceAll(a,b)
       if(t!==value){original.set(node,t);node.nodeValue=value}
     }else if(node.nodeType===1){
       for(const attr of ['title','placeholder','aria-label']){
         const a=node.getAttributeNode(attr)
         if(!a)continue
-        if(!english&&original.has(a))a.value=original.get(a)
+        if(!english&&original.has(a)){a.value=original.get(a);original.delete(a)}
         if(english&&Object.hasOwn(labels,a.value)){original.set(a,a.value);a.value=labels[a.value]}
         else if(english&&attr==='aria-label'&&a.value.startsWith('关闭 ')){
           original.set(a,a.value);a.value=labels['关闭']+a.value.slice(2)
@@ -212,7 +335,13 @@ export function language(locale){
       for(const child of node.childNodes)render(child)
     }
   }
-  const monitor=new MutationObserver(list=>{if(english)for(const m of list)for(const child of m.addedNodes)render(child)})
+  const monitor=new MutationObserver(list=>{
+    if(!english)return
+    for(const m of list){
+      if(m.type==='attributes')render(m.target)
+      else for(const child of m.addedNodes)render(child)
+    }
+  })
   const links=Array.from(document.querySelectorAll('a[data-en]'),a=>[a,a.getAttribute('href')])
   function apply(){
     for(const [a,href] of links)a.href=english?a.dataset.en:href
@@ -222,5 +351,5 @@ export function language(locale){
   }
   button.onclick=()=>{english=!english;write('english',english);apply();if(!english)originalReset()}
   function originalReset(){original=new WeakMap();monitor.takeRecords()}
-  apply();monitor.observe(document.body,{subtree:true,childList:true})
+  apply();monitor.observe(document.body,{subtree:true,childList:true,attributeFilter:['title','aria-label','placeholder']})
 }

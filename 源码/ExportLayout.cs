@@ -8,6 +8,7 @@ namespace EpsReader
     internal sealed class ExportOptions
     {
         public string Extension = "png";
+        public Action<string> FontReplacement;
         // Keep the requested suffix for the filename, but share the encoder for aliases.
         public string Codec { get { return ImageOutput.Codec(Extension); } }
         public bool NativePixels { get { return Codec == "tif" || Codec == "png"; } }

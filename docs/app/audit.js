@@ -2,6 +2,12 @@
 // Each record is [left, top, width, height, size / full image width].
 // The first four coordinates are fractions of their respective axes.
 const limit=2048
+// Once the overlay is full, only a thinner stroke can replace the first entry.
+export function needsStrokeBox(meta,width){
+  if(!meta.strokes||meta.strokes.length<limit)return true
+  meta.partial=true
+  return width/meta.w<meta.strokes[0][4]
+}
 function add(list,record){
   if(list.length<limit)list.push(record)
   else if(record[4]<list[0][4])list[0]=record
@@ -13,7 +19,7 @@ export function region(meta,type,box,size){
   const list=meta[type]??=[],x=Math.max(0,l)/w,y=Math.max(0,t)/h
   const u=Math.min(1,r/w),v=Math.min(1,b/h),z=size/w
   const prev=list.at(-1)
-  if(type==='letters'&&prev&&Math.abs(prev[4]-z)<1e-6&&Math.abs(prev[1]-y)<.15*prev[3]&&
+  if((type==='letters'||type==='fontRegions')&&prev&&Math.abs(prev[4]-z)<1e-6&&Math.abs(prev[1]-y)<.15*prev[3]&&
     Math.abs(x-prev[0]-prev[2])<z*.7){
     prev[2]=Math.max(prev[2],u-prev[0]);prev[3]=Math.max(prev[3],v-prev[1]);return
   }
@@ -45,7 +51,7 @@ function ruleWidth(gray,w,h,bg,contrast,l,r,t,b){
 
 // Collect nearby glyphs on a common line before estimating cap height.
 // A lowercase-only fragment must not become a second, smaller font size.
-function readRow(group,text,w,h,gray,bg,threshold){
+function readRow(group,text,w,h,gray,bg,threshold,minCount){
   group.sort((a,b)=>a.l-b.l)
   for(let i=0;i<group.length;){
     const start=i,first=group[i++]
@@ -54,7 +60,7 @@ function readRow(group,text,w,h,gray,bg,threshold){
       const a=group[i++];r=Math.max(r,a.r);t=Math.min(t,a.t);b=Math.max(b,a.b);v=Math.max(v,a.v)
     }
     const n=i-start
-    if(n<2||r-l<1.05*v||b-t>1.65*v)continue
+    if(n<minCount||r-l<1.05*v||b-t>1.65*v)continue
     if(n===2&&(Math.min(first.v,group[start+1].v)<v*.82||group[start+1].l-first.r>v*.5||
       Math.abs(first.area-group[start+1].area)<first.area*.08||first.u>v||group[start+1].u>v))continue
     const run=group.slice(start,i)
@@ -134,10 +140,12 @@ function fittedWidth(gray,w,h,bg,contrast,l,r,t,b,stack,count){
   return sum/(Math.hypot(1,slope)*n*Math.max(1,count>span*2?peak:contrast))
 }
 
-export function scan(data,w,h){
+export function scan(data,w,h,reuse=false,known=[]){
   const text=[],lines=[],glyphs=[],n=w*h
   if(w<8||h<8)return {text,lines}
-  const gray=new Uint8Array(n),ink=new Uint8Array(n),stack=new Int32Array(n)
+  // The preview supplies a disposable RGBA copy. Reuse it after computing gray.
+  const gray=new Uint8Array(n),ink=new Uint8Array(n)
+  const stack=reuse?new Int32Array(data.buffer,data.byteOffset,n):new Int32Array(n)
   let bg=0,min=255,max=0
   for(let i=0;i<n;i++){
     const k=i*4,l=(data[k]*77+data[k+1]*150+data[k+2]*29)>>8
@@ -149,6 +157,16 @@ export function scan(data,w,h){
   if(contrast<24)return {text,lines}
   const threshold=Math.min(55,contrast*.28)
   for(let i=0;i<n;i++)ink[i]=Number((dark?gray[i]-bg:bg-gray[i])>threshold)
+  // Keep native measurements and suppress their pixels before grouping raster text.
+  let cleared=0
+  for(const [x,y,u,v] of known){
+    const l=Math.max(0,Math.floor(x*w)-1),r=Math.min(w,Math.ceil((x+u)*w)+1)
+    const t=Math.max(0,Math.floor(y*h)-1),b=Math.min(h,Math.ceil((y+v)*h)+1)
+    if(r<=l||b<=t)continue
+    cleared+=(r-l)*(b-t)
+    if(cleared>4*n)return {text,lines,partial:true}
+    for(let row=t;row<b;row++)ink.fill(0,row*w+l,row*w+r)
+  }
   for(let i=0;i<n;i++){
     if(!ink[i])continue
     let head=0,end=1,l=w,r=0,t=h,b=0
@@ -184,7 +202,7 @@ export function scan(data,w,h){
     if(!row)rows.push(row={mid:a.mid,v:a.v,items:[]})
     row.items.push(a)
   }
-  for(const row of rows)readRow(row.items,text,w,h,gray,bg,threshold)
+  for(const row of rows)readRow(row.items,text,w,h,gray,bg,threshold,known.length?4:2)
   return {text,lines,partial:text.length>=limit||lines.length>=limit}
 }
 export function analyze(meta,canvas,opts,sourceAxes=false){
@@ -194,22 +212,30 @@ export function analyze(meta,canvas,opts,sourceAxes=false){
     return [opts.fx?1-x-u:x,opts.fy?1-y-v:y,u,v,z*ratio]
   }
   let text=(meta.letters||[]).map(transform),lines=(meta.strokes||[]).map(transform)
-  const estimatedText=!text.length||meta.emfText,estimatedLine=!lines.length
-  if(!text.length||!lines.length){
+  if(meta.fontRegions)meta.fontRegions=meta.fontRegions.map(transform)
+  const estimatedLine=!lines.length
+  if(meta.emfText)for(const record of text)record[5]=true
+  {
     const s=Math.min(1,1800/Math.max(canvas.width,canvas.height))
     const w=Math.max(1,Math.round(canvas.width*s)),h=Math.max(1,Math.round(canvas.height*s))
     const tmp=new OffscreenCanvas(w,h),ctx=tmp.getContext('2d',{willReadFrequently:true})
     ctx.fillStyle='white';ctx.fillRect(0,0,w,h)
     ctx.drawImage(canvas,0,0,w,h)
-    const found=scan(ctx.getImageData(0,0,w,h).data,w,h)
+    const found=scan(ctx.getImageData(0,0,w,h).data,w,h,true,sourceAxes?meta.letters:text)
     tmp.width=1
-    if(!text.length)text=sourceAxes?found.text.map(transform):found.text
+    for(const record of found.text){
+      const entry=sourceAxes?transform(record):record
+      entry[5]=true
+      if(text.length>=limit)meta.partial=true
+      add(text,entry)
+    }
     if(!lines.length)lines=sourceAxes?found.lines.map(transform):found.lines
     if(found.partial)meta.partial=true
   }
   delete meta.letters;delete meta.strokes
   const pixels=meta.vector?(Number.isFinite(meta.res)?meta.res*meta.w/72:null):meta.w
-  return {text,lines,estimatedText:!!estimatedText,estimatedLine,pixels,partial:!!meta.partial}
+  const first=text.reduce((r,t)=>!r||t[4]<r[4]?t:r,null)
+  return {text,lines,estimatedText:!!first?.[5],estimatedLine,pixels,partial:!!meta.partial}
 }
 export function assess(a,width,pt,line,dpi){
   const k=width*72/25.4
@@ -217,7 +243,8 @@ export function assess(a,width,pt,line,dpi){
   const first=smallest(a.text),thin=smallest(a.lines)
   const small=a.text.filter(r=>r[4]*k<pt),fine=a.lines.filter(r=>r[4]*k<line)
   const density=a.pixels==null?null:a.pixels*25.4/width
-  return {first,size:first?first[4]*k:null,stroke:thin?thin[4]*k:null,small,fine,density,low:density!=null&&density<dpi}
+  const reviewSize=a.text.some(r=>r[5]&&Math.abs(r[4]*k-pt)<=.55)
+  return {first,reviewSize,size:first?first[4]*k:null,stroke:thin?thin[4]*k:null,small,fine,density,low:density!=null&&density<dpi}
 }
 export function csvRow(cells){
   return cells.map(x=>{

@@ -143,7 +143,8 @@ def image_stats(page, images):
 def inspect():
     with pdf.open("page.pdf") as doc:
         page = doc[0]
-        drawings = page.get_cdrawings()
+        has_paths = False
+        line = None
         text = [span for span in page.get_texttrace() if span["type"] != 3 and span["chars"]]
         images = page.get_image_info()
         coverage, dpi, colors, density = image_stats(page, images)
@@ -173,25 +174,54 @@ def inspect():
                     if r >= l and bot >= t:
                         yield size/w, l/w, t/h, (r-l)/w, (bot-t)/h
 
-            for kind, records in (("T", objects(text, "size", "bbox")),
-                                  ("L", objects(drawings, "width", "rect"))):
+            targets = Path("substitutions.txt")
+            if targets.exists():
+                names = set(targets.read_text(encoding="utf-8-sig").splitlines())
+                affected = (s for s in text if s["font"].split("+")[-1] in names)
+                for i, (ratio, x, y, dx, dy) in enumerate(objects(affected, "size", "bbox")):
+                    if i == 256:
+                        print("P", file=out)
+                        break
+                    print("F", x, y, dx, dy, ratio, sep="\t", file=out)
+
+            # Discard each path's control points after extracting its bounds.
+            # Keep the same ordering and 2048-region limit as the text audit.
+            thin = []
+            def visit(drawing):
+                nonlocal line, has_paths
+                has_paths = True
+                for component in ("fill", "color"):
+                    color = drawing.get(component)
+                    if color:
+                        colors.add({1: "Gray", 3: "RGB", 4: "CMYK"}.get(len(color), "其他"))
+                width = drawing.get("width")
+                if width is None or "s" not in drawing["type"] or not math.isfinite(width) or width < 0:
+                    return
+                if line is None or width < line:
+                    line = width
+                if len(thin) == 2049 and width / w > -thin[0][0]:
+                    return
+                for ratio, x, y, dx, dy in objects((drawing,), "width", "rect"):
+                    key = (-ratio, -x, -y, -dx, -dy)
+                    if len(thin) < 2049:
+                        heapq.heappush(thin, key)
+                    else:
+                        heapq.heappushpop(thin, key)
+
+            page.get_cdrawings(callback=visit)
+            strokes = ((-r, -x, -y, -dx, -dy) for r, x, y, dx, dy in thin)
+            for kind, records in (("T", objects(text, "size", "bbox")), ("L", strokes)):
                 regions = heapq.nsmallest(2049, records)
                 if len(regions) > 2048:
                     print("P", file=out)
                 for ratio, x, y, dx, dy in regions[:2048]:
                     print(kind, x, y, dx, dy, ratio, sep="\t", file=out)
-        for drawing in drawings:
-            for component in ("fill", "color"):
-                color = drawing.get(component)
-                if color:
-                    colors.add({1: "Gray", 3: "RGB", 4: "CMYK"}.get(len(color), "其他"))
         for span in text:
             colors.add({1: "Gray", 3: "RGB", 4: "CMYK"}.get(span.get("colorspace"), "其他"))
         fonts = {f[0]: f for f in page.get_fonts(full=True)}
         missing = sorted({f[3] for f in fonts.values() if f[1] == "n/a" and f[2] != "Type3"})
         size = min((s["size"] for s in text if s["size"] > 0), default=None)
-        line = min((p["width"] for p in drawings if p.get("width") is not None and "s" in p["type"]), default=None)
-        vector = bool(drawings or text or any(t[0] == "fill-shade" for t in page.get_bboxlog()))
+        vector = bool(has_paths or text or any(t[0] == "fill-shade" for t in page.get_bboxlog()))
         kind = ("矢量与位图混合" if vector else "位图内容") if images else ("矢量内容" if vector else "未检测到绘图对象")
         stats = [
             ("图像构成", kind),
@@ -204,6 +234,57 @@ def inspect():
             ("解析色彩", " / ".join(sorted(colors)) or "未知"),
         ]
         Path("stats.txt").write_text("\n".join(k + "\t" + " ".join(v.split()) for k, v in stats), encoding="utf-8")
+
+
+def raster(width, height, dpi, alpha, placed):
+    """Use the tile matrix for the overview, comparison and PNG export."""
+    if not (0 < width <= 32767 and 0 < height <= 32767 and width * height <= 120000000):
+        raise ValueError("Invalid raster size")
+    with pdf.open("output.pdf" if placed else "page.pdf") as doc:
+        page = doc[0]
+        matrix = pdf.Matrix(width / page.rect.width, height / page.rect.height)
+        pix = page.get_pixmap(matrix=matrix, colorspace=pdf.csRGB, alpha=bool(alpha))
+        if pix.width < width or pix.height < height:
+            raise ValueError("Incomplete page")
+        if (pix.width, pix.height) != (width, height):
+            # MuPDF may round the transformed right/bottom edge up by one.
+            exact = pdf.Pixmap(pdf.csRGB, pdf.IRect(0, 0, width, height), alpha)
+            exact.copy(pix, exact.irect)
+            pix = exact
+        pix.set_dpi(dpi, dpi)
+        pix.save("render.png")
+
+
+def serve_tiles():
+    """One prepared page per reader. Binary responses never include file paths."""
+    output = sys.stdout.buffer
+    pdf.TOOLS.mupdf_display_errors(False)
+    pdf.TOOLS.mupdf_display_warnings(False)
+    with pdf.open("page.pdf") as doc:
+        page = doc[0]
+        rect = page.rect
+        for index, request in enumerate(sys.stdin.buffer, 1):
+            w, h, x, y, tw, th = map(int, request.split())
+            if not (0 < w <= 1000000 and 0 < h <= 1000000 and 0 < tw <= 1024 and
+                    0 < th <= 1024 and 0 <= x <= w - tw and 0 <= y <= h - th):
+                raise ValueError("Invalid tile bounds")
+            sx, sy = w / rect.width, h / rect.height
+            # Clip in page space, but keep exactly the same matrix on all tiles.
+            guard = 16
+            clip = pdf.Rect((x-guard)/sx, (y-guard)/sy, (x+tw+guard)/sx, (y+th+guard)/sy)
+            pix = page.get_pixmap(matrix=pdf.Matrix(sx, sy), clip=clip, colorspace=pdf.csRGB, alpha=False)
+            if pix.x > x or pix.y > y or pix.x + pix.width < x+tw or pix.y + pix.height < y+th:
+                raise ValueError("Incomplete viewport")
+            offset = (y-pix.y)*pix.stride + (x-pix.x)*3
+            samples = pix.samples_mv
+            output.write(b"TILE")
+            for row in range(th):
+                output.write(samples[offset:offset+tw*3])
+                offset += pix.stride
+            output.flush()
+            del samples, pix
+            if index % 12 == 0:
+                pdf.TOOLS.store_shrink(50)
 
 
 if __name__ == "__main__":
@@ -232,6 +313,10 @@ if __name__ == "__main__":
             bitmap_svg(*map(float, args))
         elif cmd == "inspect":
             inspect()
+        elif cmd == "raster":
+            raster(*map(int, args))
+        elif cmd == "tiles":
+            serve_tiles()
         else:
             raise ValueError("未知图片操作。")
     except Exception as exc:

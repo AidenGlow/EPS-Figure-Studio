@@ -84,8 +84,8 @@ namespace EpsReader
             picture.Cursor = enabled ? Cursors.Cross : null;
             saveArea.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
             var copy = Find<Button>("Copy");
-            copy.Content = enabled ? "复制选区" : "复制图片";
-            copy.ToolTip = enabled ? "按右侧 DPI 复制选区（Ctrl+C）" : "按指定 DPI 复制整张图（Ctrl+C）";
+            copy.Content = enabled ? Language.T("复制选区","Copy selection") : "复制图片";
+            copy.ToolTip = enabled ? Language.T("按右侧 DPI 复制选区（Ctrl+C）","Copy selection at selected DPI (Ctrl+C)") : Language.T("按指定 DPI 复制整张图（Ctrl+C）","Copy image at selected DPI (Ctrl+C)");
             DrawSelection(); UpdateControls();
             if (enabled) ReportSelection();
             else if (drawing != null) status.Text = previewStatus;
@@ -176,15 +176,15 @@ namespace EpsReader
         void ReportSelection()
         {
             if (!Selecting || drawing == null) return;
-            if (!selection.HasValue) { status.Text = "拖动框选，方向键微调，Esc 退出"; return; }
+            if (!selection.HasValue) { status.Text = Language.T("拖动框选，方向键微调，Esc 退出","Drag to select. Nudge with arrows. Esc to exit."); return; }
             double dpi = DpiOptions.Value(copyDpi);
             if (drawing.SourceWidth > 0)
             {
                 var area = RasterPage.Region(drawing.SourceWidth, drawing.SourceHeight, selection);
-                status.Text = string.Format("选区 {0} × {1} px · {2} DPI", area.Width, area.Height, dpi);
+                status.Text = string.Format(Language.T("选区 {0} × {1} px · {2} DPI","Selection {0} × {1} px · {2} DPI"), area.Width, area.Height, dpi);
                 return;
             }
-            status.Text = string.Format("选区 {0} × {1} 像素 · {2} DPI",
+            status.Text = string.Format(Language.T("选区 {0} × {1} 像素 · {2} DPI","Selection {0} × {1} px · {2} DPI"),
                 ExportLayout.Pixels(selection.Value.Width * drawing.WidthPoints * dpi / 72),
                 ExportLayout.Pixels(selection.Value.Height * drawing.HeightPoints * dpi / 72), dpi);
         }

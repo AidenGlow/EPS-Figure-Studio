@@ -17,7 +17,7 @@ namespace EpsReader
     // One view and one inspection per file revision, independent of zoom and docking.
     internal sealed partial class QualityPane : IDisposable
     {
-        const double DefaultWidth = 354;
+        const double DefaultWidth = 312;
         readonly Window owner;
         readonly Grid workspace, stage;
         readonly ContentControl host;
@@ -67,8 +67,8 @@ namespace EpsReader
             detach.Click += delegate { if (floating == null) Float(false); else Dock(false); };
             copy.Click += delegate {
                 if (report == null) return;
-                try { Clipboard.SetText(report.ReportText(name.Text) + "\n" + Part<TextBox>("ColumnMm").Text+" mm\n"+Part<TextBlock>("AuditResult").Text); copy.Content = "已复制"; }
-                catch (Exception ex) { MessageBox.Show(floating ?? owner, ex.Message, "复制报告失败"); }
+                try { Clipboard.SetText(report.ReportText(name.Text) + "\n" + Part<TextBox>("ColumnMm").Text+" mm\n"+Part<TextBlock>("AuditResult").Text); copy.Content = Language.T("已复制","Copied"); }
+                catch (Exception ex) { MessageBox.Show(floating ?? owner, ex.Message, Language.T("复制报告失败","Could not copy report")); }
             };
             workspace.SizeChanged += delegate {
                 if (host.IsVisible) DockColumn.MaxWidth = WidthLimit;
@@ -112,14 +112,14 @@ namespace EpsReader
         public void Translate()
         {
             Language.Apply(pane);
-            if (report != null) { rows.ItemsSource = report.Rows; UpdateAudit(); }
+            if (report != null) { rows.ItemsSource = report.Rows; Part<TextBlock>("Note").Text=report.Note; UpdateAudit(); }
         }
 
         public void PreviewReady() { ready = true; StartInspection(); }
 
         public void PreviewFailed()
         {
-            if (!ready) progress.Text = "图片未载入，按 F5 重新读取。";
+            if (!ready) progress.Text = Language.T("图片未载入，按 F5 重新读取。","Image not loaded. Press F5 to reload.");
         }
 
         void ResetReport()
@@ -164,13 +164,20 @@ namespace EpsReader
             catch (OperationCanceledException) { }
             catch (Exception ex)
             {
-                if (job == current) progress.Text = "检查失败 · " + ex.GetBaseException().Message + "\n按 F5 重试。";
+                if (job == current) progress.Text = Language.T("检查失败 · ","Inspection failed · ") + ex.GetBaseException().Message + Language.T("\n按 F5 重试。","\nPress F5 to retry.");
             }
             finally
             {
                 if (job == current) job = null;
                 current.Dispose();
             }
+        }
+
+        internal void SuppressDock(bool hide)
+        {
+            if (!visible || floating != null) return;
+            if (hide) CollapseDock();
+            else if (host.Content == null) Dock(left);
         }
 
         void Hide()
@@ -210,10 +217,10 @@ namespace EpsReader
             host.Content = pane;
             host.Visibility = splitter.Visibility = Visibility.Visible;
             side.Content = Language.Label(left ? "靠右" : "靠左");
-            side.ToolTip = left ? "停靠到右侧" : "停靠到左侧";
+            side.ToolTip = left ? Language.T("停靠到右侧","Dock right") : Language.T("停靠到左侧","Dock left");
             detach.Content = Language.Label("浮动");
-            detach.ToolTip = "在独立窗口查看，仍可操作主图";
-            grip.ToolTip = "拖出或双击使面板浮动";
+            detach.ToolTip = Language.T("在独立窗口查看，仍可操作主图","Inspect in a separate window");
+            grip.ToolTip = Language.T("拖出或双击使面板浮动","Drag out or double-click to detach");
             location.Text = Language.Label(left ? "已停靠在左侧" : "已停靠在右侧");
             StartInspection();
         }
@@ -233,11 +240,11 @@ namespace EpsReader
             Theme.Attach(popup);
             Position(popup, dragging);
             side.Content = "靠左";
-            side.ToolTip = "停靠到左侧";
+            side.ToolTip = Language.T("停靠到左侧","Dock left");
             detach.Content = "靠右";
-            detach.ToolTip = "停靠到右侧";
-            grip.ToolTip = "拖到主窗口左右边缘停靠，或双击返回原侧";
-            location.Text = "拖到主窗口左右边缘停靠";
+            detach.ToolTip = Language.T("停靠到右侧","Dock right");
+            grip.ToolTip = Language.T("拖到主窗口左右边缘停靠，或双击返回原侧","Drag to either edge to dock or double-click to return");
+            location.Text = Language.T("拖到主窗口左右边缘停靠","Drag to either edge to dock");
             popup.SourceInitialized += delegate {
                 ((HwndSource)PresentationSource.FromVisual(popup)).AddHook(TrackMove);
             };
@@ -302,7 +309,7 @@ namespace EpsReader
             snapLeft = target;
             hint.Width = Math.Min(width, WidthLimit) - 8;
             hint.HorizontalAlignment = target ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-            ((TextBlock)hint.Child).Text = target ? "松开停靠到左侧" : "松开停靠到右侧";
+            ((TextBlock)hint.Child).Text = target ? Language.T("松开停靠到左侧","Release to dock left") : Language.T("松开停靠到右侧","Release to dock right");
             hint.Visibility = Visibility.Visible;
         }
 

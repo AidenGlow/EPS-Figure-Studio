@@ -15,6 +15,7 @@ namespace EpsReader
         public readonly int Width, Height, ChangedPixels;
         public readonly List<Int32Rect> Regions;
         public readonly bool Downsampled;
+        public readonly int Threshold;
 
         sealed class Source : IDisposable
         {
@@ -53,8 +54,8 @@ namespace EpsReader
             public BitmapSource Read(Size size, double scale, double pixelsPerPoint, CancellationToken token)
             {
                 if (IsEps) return eps.Pixels(pixelsPerPoint * scale, true, token);
-                int w = Math.Max(1, (int)Math.Round(size.Width * scale));
-                int h = Math.Max(1, (int)Math.Round(size.Height * scale));
+                int w = Math.Max(1, ExportLayout.Pixels(size.Width * scale));
+                int h = Math.Max(1, ExportLayout.Pixels(size.Height * scale));
                 return raster.Pixels(w, h, 96, 96, false, token);
             }
 
@@ -76,6 +77,11 @@ namespace EpsReader
 
         public static ImageComparison Load(string original, string revised, bool matchWidth, CancellationToken token)
         {
+            return Compare(original,revised,matchWidth,0,token);
+        }
+
+        public static ImageComparison Compare(string original, string revised, bool matchWidth, int threshold, CancellationToken token)
+        {
             using (var a = new Source(original, token))
             using (var b = new Source(revised, token))
             {
@@ -96,16 +102,16 @@ namespace EpsReader
                         var left = a.ReadEpsAsync(grid * scale, group);
                         var right = b.ReadEpsAsync(grid * (scale * align), group);
                         var pages = Task.WhenAll(left, right).GetAwaiter().GetResult();
-                        return new ImageComparison(pages[0], pages[1], scale < 1, token);
+                        return new ImageComparison(pages[0], pages[1], scale < 1, threshold, token);
                     }
                 }
                 var first = a.Read(sa, scale, grid, token);
                 var second = b.Read(sb, scale * align, grid, token);
-                return new ImageComparison(first, second, scale < 1, token);
+                return new ImageComparison(first, second, scale < 1, threshold, token);
             }
         }
 
-        ImageComparison(BitmapSource a, BitmapSource b, bool reduced, CancellationToken token)
+        ImageComparison(BitmapSource a, BitmapSource b, bool reduced, int threshold, CancellationToken token)
         {
             Original = a; Revised = b; Downsampled = reduced;
             Width = Math.Max(a.PixelWidth, b.PixelWidth);
@@ -116,6 +122,7 @@ namespace EpsReader
             // Premultiplication drops invisible RGB under alpha zero while retaining opacity differences.
             var first = new FormatConvertedBitmap(a, PixelFormats.Pbgra32, null, 0);
             var second = new FormatConvertedBitmap(b, PixelFormats.Pbgra32, null, 0);
+            Threshold = threshold;
             const int rows = 32;
             var left = new int[a.PixelWidth * rows];
             var right = new int[b.PixelWidth * rows];
@@ -133,7 +140,7 @@ namespace EpsReader
                     int tileRow = y / Tile * columns;
                     for (int x = 0; x < edge; x++)
                     {
-                        if (x < overlap && left[offA + x] == right[offB + x]) continue;
+                        if (x < overlap && !Changed(left[offA + x],right[offB + x],threshold)) continue;
                         mask[y * Width + x] = 1;
                         tiles[tileRow + x / Tile].Include(x, y);
                         ChangedPixels++;
@@ -144,6 +151,16 @@ namespace EpsReader
             Mask = BitmapSource.Create(Width, Height, 96, 96, PixelFormats.Indexed8, palette, mask, Width);
             Mask.Freeze();
             Regions = GroupTiles(tiles, columns);
+        }
+
+        // WPF Pbgra32, including alpha. Ignore invisible colors under zero alpha.
+        static bool Changed(int a, int b, int threshold)
+        {
+            if (a == b) return false;
+            if (threshold == 0) return true;
+            for (int shift = 0; shift < 32; shift += 8)
+                if (Math.Abs(((a >> shift) & 255) - ((b >> shift) & 255)) > threshold) return true;
+            return false;
         }
 
         static void ReadRows(BitmapSource image, int y, int rows, int[] buffer)

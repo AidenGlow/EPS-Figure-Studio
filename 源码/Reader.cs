@@ -19,7 +19,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 
 [assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.8.0.0")]
+[assembly: AssemblyFileVersion("1.12.1.0")]
 [assembly: AssemblyCopyright("Copyright © 2026 AidenGlow · AGPL-3.0-only")]
 [assembly: AssemblyProduct("科研图阅")]
 [assembly: AssemblyTitle("科研图阅")]
@@ -72,6 +72,7 @@ namespace EpsReader
                 if (renderAfterResize) Render();
             };
             previewDpi = Find<ComboBox>("PreviewDpi");
+            InitDetail();
             DpiOptions.Populate(previewDpi, "PreviewDpi", "自动");
             previewDpi.SelectionChanged += delegate {
                 DpiOptions.Remember("PreviewDpi", DpiOptions.Value(previewDpi));
@@ -87,7 +88,36 @@ namespace EpsReader
             InitSelection();
             InitMarks();
             InitGallery();
-            Find<Button>("Settings").Click += delegate { SettingsWindow.Show(window); };
+            Find<Button>("QuickSave").Click += delegate { OutputPicture(true); };
+            Find<Button>("ActualSize").Click += delegate { if (drawing!=null) ZoomBy(1/CurrentZoom(),null); };
+            Find<ToggleButton>("Reading").Click += delegate {
+                annotate.IsChecked=false;
+                selectArea.IsChecked=lensToggle.IsChecked=false;
+                Find<ToggleButton>("Reading").IsChecked=true;
+            };
+            Find<ToggleButton>("FocusMode").Click += delegate { SetFocusMode(!focusMode); };
+            window.SizeChanged += delegate {
+                if (files.Count>0 && !galleryManual && galleryToggle.IsChecked!=(files.Count>1 && window.ActualWidth>=980))
+                    SyncGallery();
+            };
+            Find<Button>("Settings").Click += delegate {
+                var fonts = EpsFonts.Current;
+                bool economy = PreviewCache.Economy;
+                SettingsWindow.Show(window, quality.MissingNames, files.Count == 0 ? null : files[index]);
+                if (economy != PreviewCache.Economy)
+                {
+                    ClearDetail(); PreviewCache.Clear();
+                    if (files.Count > 0 && FigureFiles.Document(WorkingPath) &&
+                        (fonts == EpsFonts.Current || !ImageConversion.IsEps(files[index]))) Render();
+                }
+                if (fonts == EpsFonts.Current) return;
+                StopThumbnails();
+                foreach (GalleryItem tile in gallery.Items)
+                    if (ImageConversion.IsEps(tile.File)) tile.Set(null, false);
+                recent.RemoveAll(tile => ImageConversion.IsEps(tile.File));
+                RequestThumbnails();
+                if (files.Count > 0 && ImageConversion.IsEps(files[index])) RefreshCurrent();
+            };
             InitRefresh();
             quality = new QualityPane(window, () => files.ToArray(), FocusRegion);
             InitWorkspace();
@@ -98,7 +128,7 @@ namespace EpsReader
             window.Deactivated += delegate { HideLens(); };
             sample.Click += delegate {
                 try { OpenPaths(new[] {Bundle.FilePath(Path.Combine("示例", "01 频率响应.eps"))}); }
-                catch (Exception ex) { MessageBox.Show(window, ex.Message, "打开示例"); }
+                catch (Exception ex) { MessageBox.Show(window, ex.Message, Language.T("打开示例","Open sample")); }
             };
             Find<Button>("Batch").Click += delegate { BatchWindow.Show(window, files.Count > 0 ? files[index] : null); };
             Find<Button>("Compare").Click += delegate { CompareWindow.Show(window, files.Count > 0 ? files[index] : null); };
@@ -111,7 +141,7 @@ namespace EpsReader
             window.PreviewKeyDown += OnKey;
             stage.PreviewMouseWheel += delegate(object sender, MouseWheelEventArgs e) {
                 if (drawing == null || e.Delta == 0) return;
-                ZoomBy(Math.Pow(1.25, Math.Max(-4, Math.Min(4, e.Delta / 120.0))), e.GetPosition(viewport));
+                ZoomBy(Math.Pow((Keyboard.Modifiers & ModifierKeys.Control)!=0 ? 1.05 : 1.25, Math.Max(-4, Math.Min(4, e.Delta / 120.0))), e.GetPosition(viewport));
                 e.Handled = true;
             };
             viewport.PreviewMouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e) {
@@ -160,13 +190,15 @@ namespace EpsReader
             var reader = new Reader(shell);
             Theme.Attach(shell);
             shell.ContentRendered += delegate { if (args.Length > 0) reader.OpenPaths(args); };
+            shell.Loaded += delegate { PortableUpdate.Start(shell); };
             app.Run(shell);
+            PortableUpdate.Finish();
         }
 
         void ChooseFiles()
         {
-            var dialog = new OpenFileDialog { Title = "打开科研图片", Multiselect = true,
-                Filter = FigureFiles.Filter + "|所有文件 (*.*)|*.*" };
+            var dialog = new OpenFileDialog { Title = Language.T("打开科研图片","Open scientific figures"), Multiselect = true,
+                Filter = FigureFiles.Filter + Language.T("|所有文件 (*.*)|*.*","|All files (*.*)|*.*") };
             if (files.Count > 0) dialog.InitialDirectory = Path.GetDirectoryName(files[index]);
             if (dialog.ShowDialog(window) == true) OpenPaths(dialog.FileNames);
         }
@@ -176,7 +208,7 @@ namespace EpsReader
         void ChooseFolder()
         {
             using (var picker = new System.Windows.Forms.FolderBrowserDialog {
-                Description = "打开科研图片文件夹（仅读取当前目录）", ShowNewFolderButton = false })
+                Description = Language.T("打开科研图片文件夹（仅读取当前目录）","Open a folder of figures (current folder only)"), ShowNewFolderButton = false })
             {
                 if (files.Count > 0) picker.SelectedPath = Path.GetDirectoryName(files[index]);
                 var owner = new FolderOwner { Handle = new System.Windows.Interop.WindowInteropHelper(window).Handle };
@@ -248,7 +280,7 @@ namespace EpsReader
                 if (closing || token.IsCancellationRequested) return;
                 if (selected.Count == 0)
                 {
-                    MessageBox.Show(window, "未找到支持的图片。打开文件夹时仅读取当前目录，不包含子文件夹。", "科研图阅", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show(window, Language.T("未找到支持的图片。打开文件夹时仅读取当前目录，不包含子文件夹。","No supported images found. Subfolders are excluded."), Language.T("科研图阅","Figure Viewer"), MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
                 files = selected;
@@ -260,7 +292,7 @@ namespace EpsReader
                 LoadCurrent();
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { if (!closing && !token.IsCancellationRequested) MessageBox.Show(window, ex.Message, "打开图片", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { if (!closing && !token.IsCancellationRequested) MessageBox.Show(window, ex.Message, Language.T("打开图片","Open image"), MessageBoxButton.OK, MessageBoxImage.Warning); }
             finally { if (opening == scan) opening = null; scan.Dispose(); }
         }
 
@@ -288,10 +320,10 @@ namespace EpsReader
             zoom = null; drawing = null; picture.Source = null;
             quality.ChangeFile(files[index]);
             filename.Text = Path.GetFileName(files[index]); filename.ToolTip = files[index];
-            window.Title = filename.Text + " · 科研图阅";
+            window.Title = filename.Text + Language.T(" · 科研图阅"," · Figure Viewer");
             viewport.Visibility = Visibility.Hidden;
             viewport.ScrollToHome();
-            ShowMessage("正在打开图片…", "");
+            ShowMessage(Language.T("正在打开图片…","Opening image…"), "");
             status.Text = ""; status.ToolTip = null;
             UpdateControls();
             if (tab.Page > 1 && !await ReadPage()) return;
@@ -313,6 +345,7 @@ namespace EpsReader
 
         void LayoutPage()
         {
+            if (detailDpi!=0) DropTiles();
             double value = CurrentZoom();
             picture.Width = drawing.WidthPoints * (96.0 / 72) * value;
             picture.Height = drawing.HeightPoints * (96.0 / 72) * value;
@@ -343,6 +376,9 @@ namespace EpsReader
         void ZoomBy(double factor, Point? anchor)
         {
             if (drawing == null) return;
+            // ScrollViewer applies offsets during layout. Flush a previous wheel
+            // step before mapping the next pointer position into image space.
+            viewport.UpdateLayout();
             double before = CurrentZoom();
             double after = Math.Max(Math.Min(before, .01), Math.Min(Math.Max(before, 32), before * factor));
             if (Math.Abs(after - before) < 1e-8) return;
@@ -362,7 +398,8 @@ namespace EpsReader
             if (drawing == null) return;
             zoom = null; LayoutPage(); viewport.ScrollToHome();
             FinishScaling();
-            if (DpiOptions.Value(previewDpi) == 0) Render();
+            if (drawing.DocumentKey!=null) ScheduleDetail();
+            else if (DpiOptions.Value(previewDpi) == 0) Render();
         }
 
         void RefreshAutoPreview()
@@ -386,7 +423,8 @@ namespace EpsReader
         void ScheduleRender()
         {
             if (closing) return;
-            renderAfterResize = DpiOptions.Value(previewDpi) == 0;
+            renderAfterResize = DpiOptions.Value(previewDpi) == 0 && (drawing==null || drawing.DocumentKey==null);
+            if (!renderAfterResize) ScheduleDetail();
             if (renderAfterResize) CancelActive();
             resizeTimer.Stop(); resizeTimer.Start();
         }
@@ -404,6 +442,9 @@ namespace EpsReader
             bool outputReady = drawing != null && copying == null && (!Selecting || (selection.HasValue && !selectionStart.HasValue));
             Find<Button>("Copy").IsEnabled = outputReady;
             saveArea.IsEnabled = Selecting && outputReady;
+            Find<Button>("ActualSize").IsEnabled=drawing!=null;
+            Find<Button>("QuickSave").IsEnabled=outputReady;
+            Find<Button>("QuickSave").Visibility=Selecting?Visibility.Collapsed:Visibility.Visible;
             if (drawing == null) scale.Text = "—";
             counter.Text = files.Count == 0 ? "—" : (index + 1) + " / " + files.Count;
         }
@@ -411,20 +452,20 @@ namespace EpsReader
         async void OutputPicture(bool save)
         {
             if (Marking && Marks != null) { OutputMarks(save); return; }
-            if (drawing == null || copying != null || selectionStart.HasValue || (Selecting && !selection.HasValue) || (save && !Selecting)) return;
+            if (drawing == null || copying != null || selectionStart.HasValue || (Selecting && !selection.HasValue)) return;
             Rect? region = Selecting ? selection : null;
             string path = WorkingPath; int dpi = DpiOptions.Value(copyDpi);
-            string target = save ? ImageOutput.Choose(window, "导出选区", "_选区", false, files[index]) : null;
+            string target = save ? ImageOutput.Choose(window, Selecting ? Language.T("导出选区","Export selection") : Language.T("导出图片","Export image"), Selecting ? Language.T("_选区","_selection") : Language.T("_导出","_export"), false, files[index]) : null;
             if (save && target == null) return;
             var task = copying = new CancellationTokenSource();
-            UpdateControls(); status.Text = save ? "正在导出选区…" : "正在准备剪贴板图片…";
+            UpdateControls(); status.Text = save ? Language.T("正在导出…","Exporting…") : Language.T("正在准备剪贴板图片…","Preparing image for clipboard…");
             try
             {
                 if (save)
                 {
                     var options = new ExportOptions { Dpi = dpi, Extension = ImageOutput.Extension(target) };
                     await Task.Run(() => ImageOutput.Save(target, temp => FigureFiles.Export(path, temp, options, region, task.Token), task.Token), task.Token);
-                    if (!task.IsCancellationRequested) status.Text = "已导出选区 · " + target;
+                    if (!task.IsCancellationRequested) status.Text = Language.T("已导出 · ","Saved · ") + target;
                     return;
                 }
                 var prepared = await Task.Run(() => clipboard.Prepare(path, dpi, region, task.Token), task.Token);
@@ -432,10 +473,10 @@ namespace EpsReader
                 var data = prepared.ToDataObject();
                 Clipboard.SetDataObject(data, true);
                 var frame = data.GetImage();
-                status.Text = string.Format("已复制 {0} × {1} 像素 · {2} DPI", frame.PixelWidth, frame.PixelHeight, dpi);
+                status.Text = string.Format(Language.T("已复制 {0} × {1} 像素 · {2} DPI","Copied {0} × {1} px · {2} DPI"), frame.PixelWidth, frame.PixelHeight, dpi);
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { if (!closing && !task.IsCancellationRequested) { status.Text = (save ? "导出失败 · " : "复制失败 · ") + ex.Message; status.ToolTip = status.Text; } }
+            catch (Exception ex) { if (!closing && !task.IsCancellationRequested) { status.Text = (save ? Language.T("导出失败 · ","Export failed · ") : Language.T("复制失败 · ","Copy failed · ")) + ex.Message; status.ToolTip = status.Text; } }
             finally { copying = null; task.Dispose(); if (!closing) UpdateControls(); }
         }
 
@@ -454,12 +495,16 @@ namespace EpsReader
             bool opening = lens.Visibility != Visibility.Visible;
             lens.Visibility = Visibility.Visible;
             double width = lens.Width / (3 * picture.ActualWidth), height = lens.Height / (3 * picture.ActualHeight);
-            lens.Fill = new ImageBrush(lensImage ?? drawing.Bitmap) {ViewboxUnits = BrushMappingMode.RelativeToBoundingBox,
-                Viewbox = new Rect(p.X / picture.ActualWidth - width / 2, p.Y / picture.ActualHeight - height / 2, width, height), Stretch = Stretch.Fill};
+            bool reuse = drawing.DocumentKey != null && (detailLayer.Children.Count > 0 || PreviewCache.LowMemory);
+            TileBrush brush = reuse ? (TileBrush)new VisualBrush((Visual)picture.Parent) : new ImageBrush(lensImage ?? drawing.Bitmap);
+            brush.ViewboxUnits = BrushMappingMode.RelativeToBoundingBox;
+            brush.Viewbox = new Rect(p.X / picture.ActualWidth - width / 2, p.Y / picture.ActualHeight - height / 2, width, height);
+            brush.Stretch = Stretch.Fill;
+            lens.Fill = brush;
             var pos = Mouse.GetPosition(stage);
             Canvas.SetLeft(lens, Math.Max(0, pos.X + 18 + lens.Width <= stage.ActualWidth ? pos.X + 18 : pos.X - lens.Width - 18));
             Canvas.SetTop(lens, Math.Max(0, Math.Min(stage.ActualHeight - lens.Height, pos.Y - lens.Height / 2)));
-            if (opening) LoadLensDetail();
+            if (opening && !reuse) LoadLensDetail();
         }
 
         async void LoadLensDetail()
@@ -479,11 +524,11 @@ namespace EpsReader
 
         async void Render()
         {
-            if (closing || files.Count == 0) return;
+            if (closing || files.Count == 0 || pageLoad != null) return;
+            ClearDetail();
             CancelActive();
             var current = active = new CancellationTokenSource();
             var token = current.Token;
-            if (pageLoad != null) return;
             var path = WorkingPath; var requested = zoom;
             double w = stage.ActualWidth, h = stage.ActualHeight;
             var source = PresentationSource.FromVisual(window);
@@ -492,7 +537,7 @@ namespace EpsReader
             status.Text = Language.T("正在渲染…","Rendering…");
             try
             {
-                var result = await Task.Run(() => EpsRaster.Render(path, requested, w, h, screenScale, selectedDpi, token), token);
+                var result = await Task.Run(() => EpsRaster.Overview(path, requested, w, h, screenScale, selectedDpi, token), token);
                 if (current != active || closing) return;
                 HideLens();
                 drawing = result;
@@ -509,10 +554,11 @@ namespace EpsReader
                 string dimensions = result.SourceWidth > 0
                     ? string.Format("{0} × {1} px", result.SourceWidth, result.SourceHeight)
                     : string.Format(CultureInfo.InvariantCulture, "{0:0.##} × {1:0.##} pt", result.WidthPoints, result.HeightPoints);
-                status.Text = (IsPdf ? "PDF " + tab.Page + "/" + tab.Count + " · " : result.PageCount > 1 ? "首帧 · " : "") + dimensions +
+                status.Text = (IsPdf ? "PDF " + tab.Page + "/" + tab.Count + " · " : result.PageCount > 1 ? Language.T("首帧 · ","First frame · ") : "") + dimensions +
                     string.Format("  ·  {0} {1:0} DPI", limited ? Language.T("受限预览","Limited preview") : Language.T("预览","Preview"), actualDpi);
-                status.ToolTip = string.Format("预览 {0} × {1} 像素，约 {2:0.#} DPI", result.Bitmap.PixelWidth, result.Bitmap.PixelHeight, actualDpi)
-                    + (limited ? (result.SourceWidth > 0 ? "。预览受原图像素及预览上限限制。" : "。已按预览像素上限缩放，导出时使用转换 DPI。") : "");
+                status.ToolTip = string.Format(Language.T("预览 {0} × {1} 像素，约 {2:0.#} DPI","Preview {0} × {1} px at approximately {2:0.#} DPI"), result.Bitmap.PixelWidth, result.Bitmap.PixelHeight, actualDpi)
+                    + (limited ? (result.SourceWidth > 0 ? Language.T("。预览受原图像素及预览上限限制。",". Limited by source pixels and preview resolution.") : Language.T("。已按预览像素上限缩放，导出时使用转换 DPI。",". Scaled for preview. Export uses the chosen DPI.")) : "");
+                if (result.AutoRecovered) status.Text += Language.T(" · 已自动重算 EPS 边界", " · EPS bounds recovered");
                 previewStatus = status.Text;
                 ReportSelection();
                 if (lensToggle.IsChecked == true) UpdateLens();
@@ -526,23 +572,41 @@ namespace EpsReader
                 quality.PreviewFailed();
                 if (drawing == null)
                 {
-                    ShowMessage("无法打开这张图片", ex.Message);
-                    status.Text = "打开失败";
+                    ShowMessage(Language.T("无法打开这张图片","Unable to open this image"), ex.Message);
+                    status.Text = Language.T("打开失败","Open failed");
                 }
-                else { status.Text = "重新渲染失败 · " + ex.Message; }
+                else { status.Text = Language.T("重新渲染失败 · ","Render failed · ") + ex.Message; }
                 status.ToolTip = ex.Message;
             }
             finally
             {
-                if (active == current) active = null;
+                if (active == current) { active = null; if (drawing!=null && drawing.Bitmap==picture.Source) ScheduleDetail(); }
                 current.Dispose();
             }
+        }
+
+        bool focusMode;
+        void SetFocusMode(bool enabled)
+        {
+            if(focusMode==enabled)return;
+            focusMode=enabled;
+            Find<ToggleButton>("FocusMode").IsChecked=enabled;
+            Find<StackPanel>("Header").Visibility=enabled?Visibility.Collapsed:Visibility.Visible;
+            quality.SuppressDock(enabled);
+            if(files.Count>0)SyncGallery();
         }
 
         void OnKey(object sender, KeyEventArgs e)
         {
             bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+            if(e.Key==Key.F11 || (focusMode && e.Key==Key.Escape)){
+                if(!e.IsRepeat)SetFocusMode(!focusMode);
+                e.Handled=true;return;
+            }
             if (WorkspaceKey(e,ctrl)) return;
+            if(ctrl && drawing!=null && (e.Key==Key.D1 || e.Key==Key.NumPad1)){
+                ZoomBy(1/CurrentZoom(),null);e.Handled=true;return;
+            }
             if (MarkKey(e, ctrl)) return;
             if (e.Key == Key.F5) { RefreshCurrent(); e.Handled = true; return; }
             if (e.OriginalSource is GridSplitter && (e.Key == Key.Left || e.Key == Key.Right)) return;
@@ -553,7 +617,7 @@ namespace EpsReader
             if (ctrl && e.Key == Key.O && (Keyboard.Modifiers & ModifierKeys.Shift) != 0) ChooseFolder();
             else if (ctrl && e.Key == Key.O) ChooseFiles();
             else if (ctrl && e.Key == Key.C) OutputPicture(false);
-            else if (ctrl && e.Key == Key.S && Selecting) OutputPicture(true);
+            else if (ctrl && e.Key == Key.S && (Selecting || (Keyboard.Modifiers & ModifierKeys.Shift)!=0)) OutputPicture(true);
             else if (ctrl && (e.Key == Key.Add || e.Key == Key.OemPlus)) ZoomBy(1.25, null);
             else if (ctrl && (e.Key == Key.Subtract || e.Key == Key.OemMinus)) ZoomBy(1 / 1.25, null);
             else if (ctrl && (e.Key == Key.D0 || e.Key == Key.NumPad0)) SetFit();

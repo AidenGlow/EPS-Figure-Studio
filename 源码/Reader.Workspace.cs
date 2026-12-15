@@ -31,6 +31,9 @@ namespace EpsReader
         {
             Find<Button>("Language").Click += delegate { Language.Switch(window);
                 quality.Translate();
+                if (files.Count!=0) window.Title=filename.Text+Language.T(" · 科研图阅"," · Figure Viewer");
+                if (Marking) DrawMarks();
+                if (Selecting) ReportSelection();
                 if (files.Count != 0) SyncGallery();
                 if (status.Text == previewStatus && previewStatus != null)
                     status.Text = previewStatus = Language.Preview(previewStatus);
@@ -116,9 +119,13 @@ namespace EpsReader
             recent.Clear(); gallery.ItemsSource = null;
             Find<Border>("GalleryPanel").Visibility = Visibility.Collapsed;
             galleryToggle.IsEnabled = false;
+            galleryManual=false;
+            Find<StackPanel>("FormatStrip").Visibility = Visibility.Visible;
+            SetFocusMode(false);
             drawing = null; picture.Source = null; viewport.Visibility = Visibility.Hidden;
             filename.Text = status.Text = ""; filename.ToolTip = null;
-            window.Title = "科研图阅 1.8.0";
+            PreviewCache.Clear();
+            window.Title = Language.Label("科研图阅 1.12.1");
             PaintTabs(); UpdateControls();
             ShowMessage(Language.T("将图片或文件夹拖到这里","Drop images or a folder here"), "Ctrl+O");
             sample.Visibility = Visibility.Visible;
@@ -182,6 +189,7 @@ namespace EpsReader
 
         void ClearPage()
         {
+            ClearDetail();
             if (pageLoad != null) { pageLoad.Cancel(); pageLoad = null; }
             if (pageFolder != null) { pageFolder.Dispose(); pageFolder = null; }
             extracted = null;

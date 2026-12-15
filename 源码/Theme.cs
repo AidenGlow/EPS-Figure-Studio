@@ -114,7 +114,7 @@ namespace EpsReader
 
         static void UpdateButton(Button button)
         {
-            button.ToolTip = (Mode == 2 ? "正在跟随系统，点击改为" : "切换到") + (night ? "浅色主题" : "深色主题");
+            button.ToolTip = (Mode == 2 ? Language.T("正在跟随系统，点击改为","System theme. Switch to ") : Language.T("切换到","Switch to ")) + (night ? Language.T("浅色主题","light theme") : Language.T("深色主题","dark theme"));
             System.Windows.Automation.AutomationProperties.SetName(button, (string)button.ToolTip);
             button.Content = night ? "\uE706" : "\uE708";
         }
