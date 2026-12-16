@@ -49,7 +49,7 @@ export class PreviewCache{
   clear(){for(const key of this.items.keys())this.remove(key)}
 }
 export function offline(){
-  let prompt,reg,ready=false,checking=false,lastCheck=Date.now()
+  let prompt,reg,activation,ready=false,checking=false,lastCheck=Date.now()
   const installed=()=>matchMedia('(display-mode: standalone)').matches
   function status(detail){
     if(reg?.waiting){
@@ -87,7 +87,7 @@ export function offline(){
   const updates=new Map()
   // Never take over a running editing session. The browser activates the
   // verified waiting worker when the last controlled client closes.
-  window.addEventListener('online',()=>check())
+  window.addEventListener('online',()=>check(!reg?.active))
   document.addEventListener('visibilitychange',()=>check())
   setInterval(()=>check(),6*3600000)
   navigator.serviceWorker.addEventListener('message',({data})=>{
@@ -108,8 +108,10 @@ export function offline(){
         })
       }
       track();r.onupdatefound=track
-      return navigator.serviceWorker.ready
-    }).then(done).catch(()=>status('离线安装失败，请检查网络后重试。'))
+      // ready stays pending if installation fails. Do not hold the
+      // check lock while waiting for the first successful activation.
+      activation??=navigator.serviceWorker.ready.then(done)
+    }).catch(()=>status('离线安装失败，请检查网络后重试。'))
   }
-  register()
+  check(true)
 }

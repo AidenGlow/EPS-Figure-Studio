@@ -37,11 +37,11 @@
 <header>
   <a class="brand" href="../"><img src="./icon-192.png" alt="" width="31" height="31">科研图阅</a><span class="tag">网页版</span>
   <div id="tasks" hidden role="group" aria-label="工作区">
-    <button id="readMode" aria-pressed="true">阅读</button>
-    <button id="markMode" aria-pressed="false">标注</button>
-    <button id="pairMode" aria-pressed="false">对比</button>
-    <button id="convertMode" aria-controls="exportPanel">转换</button>
-    <button id="more">拼版与拆分</button>
+    <button id="readMode" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3Z M12 6v15"/></svg>阅读</button>
+    <button id="markMode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16 4l4 4L8 20l-5 1z M13 7l4 4"/></svg>标注</button>
+    <button id="pairMode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H3v16h6M15 4h6v16h-6M12 2v20"/></svg>对比</button>
+    <button id="convertMode" aria-controls="exportPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>转换</button>
+    <button id="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3z M11 3v18m0-9h10"/></svg>拼版与拆分</button>
   </div>
   <div class="grow"></div>
   <button id="install" class="plain">准备离线资源…</button>
@@ -77,10 +77,10 @@
   <noscript>请在支持 JavaScript 和 WebAssembly 的现代浏览器中打开。</noscript>
 </main>
 <nav id="bar" hidden>
-  <button id="gallery">缩略图</button><button id="back">‹</button><button id="forward">›</button>
+  <button id="gallery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M9 4v16 M3 12h6"/></svg>缩略图</button><button id="back" aria-label="上一张图片">‹</button><button id="forward" aria-label="下一张图片">›</button>
   <div id="tabs"></div>
-  <button id="refresh">刷新</button><button id="lens">放大镜</button>
-  <button id="toggleReport">体检</button><button id="sidebars" aria-pressed="false" title="收起或恢复侧栏（Alt+B）">侧栏</button>
+  <button id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg>刷新</button><button id="lens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6M7 10h6m-3-3v6"/></svg>放大镜</button>
+  <button id="toggleReport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>体检</button><button id="sidebars" aria-pressed="false" title="收起或恢复侧栏（Alt+B）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM8 4v16m8-16v16"/></svg>侧栏</button>
 </nav>
 <main id="work" hidden>
   <aside class="panel library">
@@ -96,7 +96,7 @@
       <select id="mode" aria-label="画布工具"><option value="pan">移动</option><option value="crop">框选导出</option><option value="measure">测距</option><option value="box">矩形标注</option><option value="arrow">箭头标注</option><option value="text">文字标注</option></select>
       <input id="ink" type="color" value="#e6234b" aria-label="标注颜色"><input id="annotation" hidden placeholder="输入文字后点图" maxlength="120"><button id="undo" disabled>撤销</button>
       <select id="compare" aria-label="差异对比"></select>
-      <button id="focusMode" title="专注模式（F11），Esc 返回" aria-pressed="false">专注</button>
+      <button id="focusMode" title="专注模式（F11），Esc 返回" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>专注</button>
     </div>
     <div class="tools" id="pair" hidden>
       <label><input type="checkbox" id="diff" checked>高亮</label>
@@ -111,18 +111,18 @@
     <div id="view">
       <div id="paper" hidden><canvas id="image"></canvas><div id="tiles" aria-hidden="true"></div><canvas id="marks"></canvas></div>
       <output id="detailStatus" hidden></output>
-      <canvas hidden id="glass" width="216" height="216"></canvas><div id="hint"></div>
+      <canvas hidden id="glass" width="216" height="216"></canvas>
     </div>
     <div class="tools bottom">
       <button id="prev" aria-label="上一页">‹</button><span id="page">1 / 1</span><button id="next" aria-label="下一页">›</button>
       <button id="turn" title="顺时针旋转">↻</button><button id="flip" title="水平翻转">↔</button><button id="vertical" title="垂直翻转">↕</button>
       <select id="vision" aria-label="色觉模拟"><option value="original">原色</option><option value="gray">灰度</option><option value="protan">红色盲</option><option value="deutan">绿色盲</option><option value="tritan">蓝色盲</option></select>
-      <div class="grow"></div><label>预览 <select id="resolution" aria-label="预览 DPI"></select></label>
+      <div class="grow" id="hint"></div><label>预览 <select id="resolution" aria-label="预览 DPI"></select></label>
     </div>
   </section>
   <aside class="settings">
     <section class="panel" id="report"><div id="grip"></div>
-      <div class="row"><h2>图片体检</h2><select id="dock"><option value="right">靠右</option><option value="left">靠左</option><option value="float">浮动</option></select></div><h3 id="name"></h3><section id="audit" hidden>
+      <div class="row"><h2>图片体检</h2><select id="dock" aria-label="体检面板位置"><option value="right">靠右</option><option value="left">靠左</option><option value="float">浮动</option></select></div><h3 id="name"></h3><section id="audit" hidden>
         <div class="row"><strong>整图排版预检</strong><button id="auditCsv">批量体检 CSV</button></div>
         <div class="row"><label>栏宽 mm<input id="column" type="number" min="1" max="5000" step="any" value="85"></label><button data-column="85">85</button><button data-column="180">180</button></div>
         <div id="auditResult" aria-live="polite"></div>
@@ -174,7 +174,7 @@
   <p>自动刷新仅适用于授权关联的文件，普通打开可用刷新重新选择。</p>
   <label><input id="recursive" checked type="checkbox">读入子目录</label>
   <label>内存策略<select id="memory"><option value="auto">自动</option><option value="low">节省内存</option></select></label>
-  <label>EPS · v1.12.1<select id="epsMode">
+  <label>EPS · v1.13.0<select id="epsMode">
     <option value="standard">标准 · 保留文字</option>
     <option value="outline">公式转曲 · EPS 矢量导出</option>
     <option value="recover">兼容修复 · 重算图像边界</option>

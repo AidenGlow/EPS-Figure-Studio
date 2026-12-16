@@ -96,12 +96,25 @@ namespace EpsReader
             }
         }
 
-        static BitmapSource Replay(Gdi.Imaging.Metafile image, int w, int h, double dx, double dy, Rect region, CancellationToken token)
+        readonly byte[] compactEmf;
+
+        BitmapSource Replay(Gdi.Imaging.Metafile image, int w, int h, double dx, double dy, Rect region, CancellationToken token)
         {
             if (w < 1 || h < 1 || region.Width <= 0 || region.Height <= 0)
                 throw new InvalidDataException("请扩大选区或减少留白。");
             ExportLayout.CheckRaster(w,h);
             token.ThrowIfCancellationRequested();
+            if (compactEmf!=null)
+            {
+                using (var data=new MemoryStream(compactEmf,false))
+                using (var optimized=new Gdi.Imaging.Metafile(data))
+                    return ReplayCore(optimized,w,h,dx,dy,region,token);
+            }
+            return ReplayCore(image,w,h,dx,dy,region,token);
+        }
+
+        static BitmapSource ReplayCore(Gdi.Imaging.Metafile image, int w, int h, double dx, double dy, Rect region, CancellationToken token)
+        {
             using (var canvas = new Gdi.Bitmap(w, h))
             {
                 using (var g = Gdi.Graphics.FromImage(canvas))
@@ -138,7 +151,11 @@ namespace EpsReader
                     {
                         double width = drawing.Width / Math.Max(1.0, drawing.HorizontalResolution);
                         double height = drawing.Height / Math.Max(1.0, drawing.VerticalResolution);
-                        if (ext == ".emf") PhysicalFrame(path, ref width, ref height);
+                        if (ext == ".emf")
+                        {
+                            PhysicalFrame(path, ref width, ref height);
+                            compactEmf = DenseMetafile.Compact(path,drawing,token);
+                        }
                         if (width <= 0 || height <= 0) throw new InvalidDataException("无效的图元文件尺寸。");
                         double dpi = Math.Min(600, Math.Min(8192 / Math.Max(width, height), Math.Sqrt(16000000 / (width * height))));
                         // Only measure a full-size ink mask when a trim operation actually needs it.

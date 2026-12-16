@@ -108,6 +108,7 @@ namespace EpsReader
             int i = tabs.IndexOf(entry);
             if (i < 0) return;
             tabs.RemoveAt(i);
+            Find<StackPanel>("Tabs").Children.RemoveRange(i * 2, 2);
             if (tab != entry) { PaintTabs(); return; }
             if (tabs.Count > 0) { SwitchTab(tabs[Math.Min(i,tabs.Count-1)]); return; }
             StopThumbnails(); StopWatching(); CancelActive(); ClearPage(); HideLens();
@@ -125,28 +126,48 @@ namespace EpsReader
             drawing = null; picture.Source = null; viewport.Visibility = Visibility.Hidden;
             filename.Text = status.Text = ""; filename.ToolTip = null;
             PreviewCache.Clear();
-            window.Title = Language.Label("科研图阅 1.12.1");
+            window.Title = Language.Label("科研图阅 1.13.0");
             PaintTabs(); UpdateControls();
-            ShowMessage(Language.T("将图片或文件夹拖到这里","Drop images or a folder here"), "Ctrl+O");
+            ShowMessage(Language.T("将图片或文件夹拖到这里","Drop images or a folder here"), Language.Label("打开文件夹后，使用 ← 和 → 浏览图片"));
             sample.Visibility = Visibility.Visible;
         }
 
+        // Keep existing tab controls (and their keyboard focus) when paging or switching images.
+        Button selectedTabButton;
         void PaintTabs()
         {
             var row = Find<StackPanel>("Tabs");
-            row.Children.Clear();
-            foreach (var item in tabs)
+            // OpenTabs appends entries. CloseTab removes the corresponding pair.
+            for (int i = row.Children.Count / 2; i < tabs.Count; ++i)
             {
+                var item = tabs[i];
                 var caption = new TextBlock { Text = Path.GetFileName(item.File), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 135 };
-                var button = new Button { Content = caption, ToolTip = item.File, Padding = new Thickness(9,4,9,4) };
-                button.SetResourceReference(FrameworkElement.StyleProperty, item == tab ? "Soft" : "Quiet");
+                var button = new Button { Content = caption, ToolTip = item.File, Tag = item, Padding = new Thickness(8,3,8,3) };
+                button.SetResourceReference(FrameworkElement.StyleProperty,"Quiet");
                 button.Click += delegate { if (item != tab) SwitchTab(item); };
-                if (item == tab) button.Loaded += delegate { button.BringIntoView(); };
                 row.Children.Add(button);
-                var close = new Button { Content = "×", ToolTip = "Ctrl+W", Padding = new Thickness(5,2,5,2), Margin = new Thickness(0,0,4,0) };
+                var close = new Button { Content = "×", ToolTip = "Ctrl+W", Padding = new Thickness(6,2,6,2), Margin = new Thickness(0,0,4,0) };
                 close.SetResourceReference(FrameworkElement.StyleProperty,"Quiet");
                 close.Click += delegate { CloseTab(item); };
                 row.Children.Add(close);
+            }
+            var selected = tab == null ? null : (Button)row.Children[tabs.IndexOf(tab) * 2];
+            if (selected != null && (string)selected.ToolTip != tab.File)
+            {
+                // Folder navigation can change the file represented by the active tab.
+                selected.ToolTip = tab.File;
+                ((TextBlock)selected.Content).Text = Path.GetFileName(tab.File);
+            }
+            if (selected != selectedTabButton)
+            {
+                if (selectedTabButton != null) selectedTabButton.SetResourceReference(FrameworkElement.StyleProperty,"Quiet");
+                selectedTabButton = selected;
+                if (selected != null)
+                {
+                    selected.SetResourceReference(FrameworkElement.StyleProperty,"TabActive");
+                    row.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,
+                        new Action(delegate { if (selected == selectedTabButton) selected.BringIntoView(); }));
+                }
             }
             ShowPages();
         }

@@ -19,6 +19,10 @@ try{
   [IO.File]::WriteAllBytes($src,[Convert]::FromBase64String($c.data))
   try{
     $img=$render.Invoke($null,[object[]]@([string]$src,$null,900.0,600.0,1.0,72,$token))
+    if($c.name -eq 'scaled-type3.eps'){
+      $q=$asm.GetType('EpsReader.Quality').GetMethod('Inspect').Invoke($null,[object[]]@([string]$src,$token))
+      if($q.ReportText('test.eps') -notmatch '\b16[.,]00 pt'){throw "Type 3 size mismatch: $($q.ReportText('test.eps'))"}
+    }
     if($c.name -eq 'child-only.eps' -and !$img.AutoRecovered){throw 'Child bounds were reused'}
     if(!$c.pt -or [Math]::Abs($img.WidthPoints-$c.pt[0]) -gt 0.001 -or [Math]::Abs($img.HeightPoints-$c.pt[1]) -gt 0.001){throw 'Unexpected page size'}
     if($img.Bitmap.PixelWidth -ne [Math]::Floor($c.pt[0]+0.5) -or $img.Bitmap.PixelHeight -ne [Math]::Floor($c.pt[1]+0.5)){throw "Preview size mismatch: $($img.Bitmap.PixelWidth) x $($img.Bitmap.PixelHeight)"}

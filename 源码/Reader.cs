@@ -19,7 +19,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 
 [assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.12.1.0")]
+[assembly: AssemblyFileVersion("1.13.0.0")]
 [assembly: AssemblyCopyright("Copyright © 2026 AidenGlow · AGPL-3.0-only")]
 [assembly: AssemblyProduct("科研图阅")]
 [assembly: AssemblyTitle("科研图阅")]
@@ -78,6 +78,8 @@ namespace EpsReader
                 DpiOptions.Remember("PreviewDpi", DpiOptions.Value(previewDpi));
                 if (files.Count > 0) { FinishScaling(); Render(); }
             };
+            Find<Button>("StartOpen").Click += delegate { ChooseFiles(); };
+            Find<Button>("StartFolder").Click += delegate { ChooseFolder(); };
             Find<Button>("Open").Click += delegate { ChooseFiles(); };
             Find<Button>("OpenFolder").Click += delegate { ChooseFolder(); };
             copyDpi = Find<ComboBox>("CopyDpi");
@@ -333,7 +335,6 @@ namespace EpsReader
         void ShowMessage(string heading, string detail)
         {
             message.Visibility = Visibility.Visible;
-            Find<Image>("DocMark").Visibility = Visibility.Collapsed;
             sample.Visibility = Visibility.Collapsed;
             title.Text = heading; body.Text = detail;
         }
@@ -431,6 +432,11 @@ namespace EpsReader
 
         void UpdateControls()
         {
+            var display = files.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Find<StackPanel>("Modes").Visibility = display;
+            Find<Border>("Commands").Visibility = display;
+            Find<Border>("StatusStrip").Visibility = display;
+            Find<Button>("Studio").Visibility = display;
             Find<Button>("Studio").IsEnabled = drawing != null;
             previous.IsEnabled = index > 0; next.IsEnabled = index + 1 < files.Count;
             smaller.IsEnabled = larger.IsEnabled = fit.IsEnabled = drawing != null;

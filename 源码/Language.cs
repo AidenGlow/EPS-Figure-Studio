@@ -154,7 +154,7 @@ EPS 字体替换|EPS font substitutions
 定位最小字号|Find smallest
 高亮风险|Highlight
 已停靠在右侧|Docked right
-科研图阅 1.12.1|Figure Viewer 1.12.1
+科研图阅 1.13.0|Figure Viewer 1.13.0
 科研图阅|Figure Viewer
 打开科研图片（Ctrl+O） · EPS / PDF / SVG / PNG / JPEG / TIFF / BMP / GIF / WebP / EMF / WMF|Open figures (Ctrl+O) · EPS / PDF / SVG / PNG / JPEG / TIFF / BMP / GIF / WebP / EMF / WMF
 浏览文件夹内的图片（Ctrl+Shift+O）|Browse a folder (Ctrl+Shift+O)

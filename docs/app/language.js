@@ -286,6 +286,7 @@ const additions={
   "画布工具": "Canvas tool",
   "叠加比例": "Blend",
   "差异阈值": "Difference threshold",
+  "上一张图片": "Previous image", "下一张图片": "Next image", "体检面板位置": "Inspection panel position",
   "上一页": "Previous page",
   "下一页": "Next page",
   "色觉模拟": "Color vision simulation",

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-:root{color-scheme:light;--bg:#f3f6fa;--card:#fff;--ink:#152944;--soft:#556981;--line:#d8e1ed;--accent:#105ed7;--tint:#e9f2ff;--good:#087561;--board:#e8edf4;--dot:#cad6e4}
+:root{color-scheme:light;--bg:#f3f5f8;--card:#fff;--ink:#172b44;--soft:#556981;--line:#d8e1ed;--accent:#165bd4;--tint:#e9f2ff;--good:#087561;--board:#e7ebf1;--dot:#cad6e4}
 :root.dark{color-scheme:dark;--bg:#101721;--card:#1b2533;--ink:#edf4ff;--soft:#b3c4da;--line:#354559;--accent:#86bcff;--tint:#233e61;--good:#64d8bf;--board:#101925;--dot:#28394d}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -8,26 +8,25 @@ a,button,select{color:inherit;cursor:pointer;text-decoration:none;font:inherit}
 a:hover,.plain:hover{color:var(--accent)}
 header,footer,.row,.tools,.formats,#formats,button,.brand,.notice,label{display:flex;align-items:center;gap:10px}
 header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 3%;min-height:62px}
-.brand{font-size:20px;font-weight:700}
+.brand{font-size:20px;font-weight:700;white-space:nowrap}
 .tag,#formats span,#count{background:var(--tint);color:var(--accent);padding:2px 9px;border-radius:5px;font-size:13px;font-weight:600}
 .grow{flex:1}
 #privacy{color:var(--good)}
 .desktop{padding-left:14px;border-left:1px solid var(--line)}
 button,select{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:6px 12px;justify-content:center;white-space:nowrap}
 button:hover:enabled,select:hover:enabled{background:var(--tint);border-color:var(--accent)}
-button:active:enabled{filter:brightness(.94)}
 :disabled{opacity:.48;cursor:default}
 .plain{background:transparent;border-color:transparent;padding:5px 8px}
-.blue,.blue:disabled{background:#115fdb;color:white;border-color:#115fdb;font-weight:600}
+.blue,.blue:disabled{background:#165bd4;color:white;border-color:#165bd4;font-weight:600}
 .blue:hover:enabled{background:#074ebd}
 button svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;width:19px;height:19px}
 h1,h2,h3,p,dl{margin:0}
 h1{font-size:26px;letter-spacing:.02em}
 h2{font-size:16px}
 p,footer{color:var(--soft)}
-#start{width:min(940px,92vw);margin:auto;padding:38px 0}
+#start{width:min(872px,92vw);margin:auto;padding:38px 0}
 .intro{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 16px;margin-bottom:20px}
-#drop{background:var(--card);text-align:center;border:1.5px dashed #89abdf;border-radius:10px;padding:clamp(25px,6vh,68px) 16px}
+#drop{background:var(--card);text-align:center;padding:clamp(24px,5vh,54px) 16px;border:1px solid var(--line);border-radius:8px}
 .drag #drop,.drag #view{background:var(--tint);outline:2px solid var(--accent)}
 .art{width:196px}
 #drop h2{font-size:23px;margin:10px 0 4px}
@@ -37,8 +36,8 @@ p,footer{color:var(--soft)}
 #sample{margin-inline:auto}
 .formats{margin-top:22px;gap:18px}
 .formats strong{white-space:nowrap}
-#formats{flex-wrap:wrap;gap:7px}
-#formats span{padding:4px 11px;background:var(--card);color:var(--soft);border:1px solid var(--line)}
+#formats{flex-wrap:wrap;gap:5px}
+#formats span{padding:3px 7px;background:var(--card);color:var(--soft);border:1px solid var(--line)}
 #formats span:first-child{background:var(--tint);color:var(--accent)}
 footer{justify-content:center;flex-wrap:wrap;padding:8px;gap:4px 20px;font-size:12px}
 #work{flex:1;display:grid;grid-template-columns:clamp(184px,16vw,268px) minmax(0,1fr) clamp(258px,20vw,316px);gap:12px;padding:14px 16px 0;min-height:570px;height:calc(100dvh - 112px);flex-basis:auto;grid-template-rows:100%}
@@ -61,7 +60,7 @@ footer{justify-content:center;flex-wrap:wrap;padding:8px;gap:4px 20px;font-size:
 .tools button,.tools select{padding:4px 8px}
 .tools select{max-width:144px}
 .tools output,#page{min-width:50px;text-align:center;font-variant-numeric:tabular-nums}
-#view{position:relative;flex:1;overflow:hidden;background:radial-gradient(var(--dot) .8px,transparent 1px) 0 0/18px 18px,var(--board);touch-action:none;user-select:none;cursor:grab}
+#view{position:relative;flex:1;overflow:hidden;background:var(--board);touch-action:none;user-select:none;cursor:grab}
 #view:active{cursor:grabbing}
 #view.draw{cursor:crosshair}
 #paper{position:absolute;transform-origin:top left;background:white;box-shadow:0 0 0 1px #0002}
@@ -70,7 +69,6 @@ canvas{display:block;width:100%;height:100%}
 #tiles{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #tiles canvas{position:absolute}
 #detailStatus{position:absolute;top:10px;right:12px;padding:4px 9px;border-radius:6px;background:var(--card);font-size:12px;pointer-events:none}
-#hint:not(:empty){position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:4px 12px;background:var(--card);border-radius:6px;text-align:center;max-width:94%;width:max-content;pointer-events:none;font-size:13px}
 h3{font-size:14px;color:var(--accent);overflow-wrap:anywhere;margin:10px 0}
 dl{display:grid;grid-template-columns:auto 1fr;gap:8px;font-size:13px}
 dt{color:var(--soft)}
@@ -121,7 +119,7 @@ dialog p{margin:14px 0}
 .library #report{min-height:120px;overflow:auto;flex:1 0 45%;padding:10px}
 #report{position:relative}
 #report h2{cursor:move;touch-action:none}
-#report.floating{position:fixed;z-index:4;right:20px;top:108px;width:min(340px,90vw);max-height:70dvh;overflow:auto;resize:both;box-shadow:0 4px 20px #15294422}
+#report.floating{position:fixed;z-index:4;right:20px;top:108px;width:min(340px,90vw);max-height:70dvh;overflow:auto;resize:both;box-shadow:0 4px 20px #172b4422}
 #report summary{margin-top:10px}
 #report button,.widths button{font-size:13px;padding:5px}
 #dock{width:auto;font-size:13px;padding:4px}
@@ -154,11 +152,9 @@ label:has(input[type=checkbox]){justify-content:flex-start;gap:6px}
 #work .settings button{white-space:normal}
 #work #topSave{width:auto;margin:0;padding:4px 15px}
 #report.floating{min-width:240px}
-.settings #report:not(.floating){max-height:46dvh;overflow:auto;flex:none}
+.settings #report:not(.floating){max-height:none;flex:none}
 @media(max-width:720px){.settings #report:not(.floating){max-height:none}}
-#work .settings{scrollbar-gutter:stable}
 #tabs button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent)}
-#hint{font-size:12px}
 @media(min-width:1001px){
  #work{grid-template-columns:var(--left,clamp(188px,16vw,264px)) minmax(0,1fr) var(--right,clamp(275px,22vw,348px))}
  #work.fold{grid-template-columns:minmax(0,1fr) var(--right,clamp(275px,22vw,348px))}
@@ -197,33 +193,55 @@ label:has(input[type=checkbox]){justify-content:flex-start;gap:6px}
 #audit button[aria-pressed=true]{border-color:var(--accent);background:var(--tint);color:var(--accent)}
 #auditResult{white-space:pre-line;font-size:13px;overflow-wrap:anywhere}
 
-/* Compact workspace. Let flex size the board from the actual chrome height. */
-#tasks{display:flex;gap:3px;margin-inline-start:14px}
-#tasks button{padding:5px 10px;font-size:14px;background:transparent;border-color:transparent}
-#tasks button:hover:enabled,#tasks button[aria-pressed=true],#bar button[aria-pressed=true],#focusMode[aria-pressed=true]{
-  background:var(--tint);color:var(--accent)
+/* Workspace chrome uses the same palette as the desktop reader. */
+button,select,.brand{gap:6px}
+button svg{flex:none}
+button:active:enabled{background:var(--tint)}
+.blue:active:enabled{background:#104498}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#drop .row button{min-width:142px}
+.intro p{font-size:14px}
+#tasks{display:flex;align-items:center;gap:2px;margin-inline-start:12px}
+#tasks button,#bar button,#work .tools button,#prefs{background:transparent;border-color:transparent;padding:4px 8px;min-height:30px}
+#tasks svg,#bar svg,#focusMode svg{width:17px;height:17px}
+#tasks button:hover:enabled,#bar button:hover:enabled,#work .tools button:hover:enabled,#prefs:hover:enabled{
+  color:var(--accent);background:var(--tint)
 }
-#tasks button[aria-pressed=true]{font-weight:600}
-#focusMode{margin-left:auto;color:var(--accent)}
-#bar{padding:5px 10px 0}
-#work{gap:7px;padding:6px 10px 0}
-#work .library{padding:7px;gap:7px}
-#work .settings{gap:7px}
-#work .settings .panel{padding:12px}
+#tasks button[aria-pressed=true],#bar button[aria-pressed=true],#work #focusMode[aria-pressed=true],#bar #lens.active{
+  color:var(--accent);background:var(--tint);font-weight:600
+}
+#bar{padding:2px 10px 0;gap:2px;background:var(--card);border-bottom:1px solid var(--line)}
+#tabs{margin-inline:6px;gap:2px}
+#tabs>div{border-radius:5px 5px 0 0;background:var(--bg);border-bottom:2px solid transparent}
+#tabs>div:has(.active){background:var(--tint);border-color:var(--accent)}
+#bar #tabs button:last-child{font-size:17px;padding:0;width:28px;color:var(--soft)}
+#bar #tabs button:last-child:hover{background:var(--line);color:var(--ink)}
+#bar #back,#bar #forward,#work :is(#prev,#next,#plus,#minus,#turn,#flip,#vertical){width:30px;padding:0;font-size:17px;line-height:1}
+#work{gap:6px;padding:6px 8px 0}
+#work .library{padding:7px;gap:6px}
+#work .library h2{font-size:14px;padding-inline-start:4px}
+#work .library .row button{font-size:13px}
+#list .file-row.active{border-color:transparent;border-inline-start-color:var(--accent);color:var(--accent)}
+#list .file-row{border-inline-start-width:3px;padding-right:2px}
+#list .file-open{font-size:13px;gap:6px}
+#list .file-open:focus-visible{outline-offset:-2px}
+#list .file-open img{background:white}
+#work .settings{gap:6px;scrollbar-gutter:auto}
+#work .settings .panel{padding:12px;flex:none}
 #work .settings label{margin:8px 0}
 #work .settings .row{gap:5px}
-#work .settings h2{font-size:16px}
+#work .settings h2{font-size:15px}
 #work .settings button{margin-top:5px}
 #work .settings #topSave{margin:0}
-#work .tools{padding:5px 6px;gap:4px}
-#work .tools button,#work .tools select{padding:4px 7px}
-#work .tools output,#work #page{min-width:40px}
-#work #compare{max-width:108px}
-#work #view{background:var(--board)}
-#work #hint:not(:empty){bottom:5px;padding:2px 8px;opacity:.92}
-#work #view.draw #hint{max-width:95%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#work .viewer{gap:0}
-body:has(#work:not([hidden])) header{padding:5px 12px;min-height:48px;gap:6px}
+#work .tools{padding:4px 6px;gap:3px}
+#work .tools select{padding:4px 6px}
+#work .tools output,#work #page{min-width:39px}
+#work #compare{max-width:112px}
+#work #view{background:var(--board);border-block:1px solid var(--line)}
+#work .bottom{font-size:13px}
+#hint{min-width:0;text-align:center;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#focusMode{margin-left:auto;color:var(--accent)}
+body:has(#work:not([hidden])) header{padding:5px 12px;min-height:44px;gap:6px}
 body:has(#work:not([hidden])) .brand{font-size:17px}
 body:has(#work:not([hidden])) footer{padding:2px}
 body:has(#work:not([hidden])) footer button{padding:2px 6px}
@@ -234,38 +252,80 @@ body:has(#work:not([hidden])) footer button{padding:2px 6px}
   #work.panelsOff .viewer{flex:1}
 }
 @media(min-width:1001px){
-  #work{--rail:var(--right,clamp(268px,20vw,324px));grid-template-columns:var(--left,clamp(166px,14vw,224px)) minmax(0,1fr) var(--rail)}
+  #work{--rail:var(--right,clamp(266px,20vw,324px));grid-template-columns:var(--left,clamp(166px,12.5vw,220px)) minmax(0,1fr) var(--rail)}
   #work.fold{grid-template-columns:minmax(0,1fr) var(--rail)}
+  #list{display:flex;flex-direction:column;gap:4px}
+  #list .file-row{position:relative;padding:0;flex:none}
+  #list .file-open{flex-direction:column;align-items:stretch;text-align:left;padding:7px}
+  #list .file-open img,#list .file-open b{width:100%;height:78px;line-height:78px;text-align:center}
+  #list .file-open span{padding-right:26px;line-height:22px}
+  #list .file-close{position:absolute;right:2px;bottom:4px}
+  #work:has(.library #report:not([hidden])){grid-template-columns:max(252px,var(--left,20vw)) minmax(0,1fr) var(--rail)}
+  #work.fold:has(.library #report:not([hidden])){grid-template-columns:minmax(0,1fr) var(--rail)}
+  .library:has(#report:not([hidden])){overflow:auto}
+  .library #report:not([hidden]){min-height:180px}
 }
-@media(max-width:1100px){
+@media(max-width:1220px){
   #tasks{margin-left:3px}
   #tasks button{padding:4px 6px}
   body:has(#work:not([hidden])) .desktop,body:has(#work:not([hidden])) .tag{display:none}
 }
+@media(max-width:1130px){
+  #tasks button svg{display:none}
+}
 @media(max-width:1000px){
   #work .library{padding:3px 6px}
-  #bar button{padding:4px 6px}
+  #bar button{padding:4px 5px}
+  #bar button svg{display:none}
   #work .library h2{display:none}
   #work .tools button,#work .tools select{padding:4px 5px}
 }
-@media(max-width:820px){
-  #tasks{order:2;flex-basis:100%;justify-content:center}
+#work .viewer{container-type:inline-size}
+@container(max-width:740px){
+  #hint:not(:empty){order:3;flex-basis:100%;line-height:18px}
+  #hint.idle{display:none}
+  #work .bottom label{margin-left:auto}
+}
+@media(max-width:900px){
+  #tasks{order:2;flex-basis:100%;justify-content:center;flex-wrap:wrap}
+  #tasks button svg{display:block}
   #work{padding-inline:6px}
   #bar{padding-inline:6px}
 }
 @media(max-width:720px){
-  #bar{flex-wrap:nowrap;overflow:auto}
-  #tabs{order:0;flex-basis:auto}
-  #work .library{flex-wrap:wrap}
-  #work .viewer{height:68dvh;min-height:400px}
-  #tasks button{font-size:13px}
-  #work .tools button,#work .tools select{min-height:32px}
+  #work .viewer{height:82dvh;min-height:440px}
+  #tasks{margin:0;justify-content:space-evenly}
+  #tasks button{font-size:13px;padding-inline:4px}
+  #bar{flex-wrap:wrap;justify-content:space-between}
+  #tabs{flex-basis:100%;order:-1;margin:0}
+  #work .library{gap:4px}
+  #work .library #list{width:100%}
+  #work .tools button,#work .tools select,#tasks button,#bar button{min-height:34px}
+  #work .tools select{max-width:98px}
+  .brand img{width:24px;height:24px}
+  header,body:has(#work:not([hidden])) header{padding:5px 7px;gap:3px}
+  header #install{display:block;min-width:0;max-width:25vw;text-overflow:ellipsis}
+  header :is(#prefs,#lang,#install,#theme){padding-inline:4px;font-size:12px}
+  .intro{text-align:center}
+  #drop .row button{min-width:0}
+  #hint{white-space:normal}
+  #work .library:has(#report:not([hidden])){flex-wrap:wrap}
+  .library #report:not(.floating){max-height:none}
+  #formats{justify-content:center}
+  .formats{text-align:center}
+}
+@media(max-width:600px){
+  #tasks button svg{display:none}
+  #bar button{padding-inline:3px}
+  #tasks button,#bar button{font-size:12px}
+  #work .tools button{padding-inline:4px}
 }
 #work.panelsOff .library,#work.panelsOff .settings,
-.focused header,.focused footer,.focused #bar,.focused .library,.focused .settings,.focused .bottom,.focused #hint{display:none}
+.focused header,.focused footer,.focused #bar,.focused .library,.focused .settings,.focused .bottom{display:none}
+.focused .viewer:has(#paper[hidden]) .bottom{display:flex}
+.focused .bottom>:not(#hint){display:none}
 .focused #work{display:flex;padding:0;min-height:0;height:100dvh}
 .focused #work .viewer{height:100dvh;min-height:0;flex:1;border:0;border-radius:0}
-
 #work #audit .row button{width:auto;margin:0;flex:0 1 auto;padding:4px 6px}
 #work #audit .row label{margin:0}
 #work #audit .row strong{font-size:13px}
@@ -275,11 +335,3 @@ body:has(#work:not([hidden])) footer button{padding:2px 6px}
 #work #audit #locateFont{margin:0}
 #work #report h3{margin-block:6px}
 #work #exportPanel:focus-within{border-color:var(--accent)}
-@media(max-width:720px){
-  #work .viewer{height:78dvh;min-height:440px}
-  #tasks{justify-content:space-evenly}
-  #bar{flex-wrap:wrap}
-  #tabs{flex-basis:100%;order:-1}
-  #work .library{gap:4px}
-  #work .library #list{width:100%}
-}

@@ -54,25 +54,25 @@ namespace EpsReader
 
         static Theme()
         {
-            Pair("CanvasTone", "#F3F3F3", "#202020");
-            Pair("Paper", "#FFFFFF", "#2B2B2B");
-            Pair("WorkspaceTone", "#E9EDF2", "#191C20");
-            Pair("Ink", "#1A1A1A", "#F5F5F5");
-            Pair("Muted", "#555B63", "#BEC5CE");
-            Pair("Hairline", "#18000000", "#22FFFFFF");
-            Pair("Edge", "#33000000", "#45FFFFFF");
-            Pair("Field", "#FCFCFC", "#343434");
-            Pair("Hover", "#EBEFF3", "#404449");
-            Pair("Press", "#DCE2E9", "#4A5057");
-            Pair("Accent", "#005FB8", "#60CDFF");
-            Pair("AccentHover", "#07569F", "#83D8FF");
-            Pair("AccentDown", "#0A4786", "#49B5E6");
-            Pair("OnAccent", "#FFFFFF", "#002232");
-            Pair("AccentTint", "#E4F0FC", "#163E53");
-            Pair("SelectedHover", "#D3E8FC", "#204E65");
-            Pair("Disabled", "#81868C", "#94989D");
+            Pair("CanvasTone", "#F3F5F8", "#101721");
+            Pair("Paper", "#FFFFFF", "#1B2533");
+            Pair("WorkspaceTone", "#E7EBF1", "#101925");
+            Pair("Ink", "#172B44", "#EDF4FF");
+            Pair("Muted", "#556981", "#B3C4DA");
+            Pair("Hairline", "#211D405E", "#22B3C4DA");
+            Pair("Edge", "#431D405E", "#52B3C4DA");
+            Pair("Field", "#FBFCFE", "#202D3E");
+            Pair("Hover", "#ECF1F8", "#293A50");
+            Pair("Press", "#DAE5F1", "#324863");
+            Pair("Accent", "#165BD4", "#86BCFF");
+            Pair("AccentHover", "#104EBB", "#A0CAFF");
+            Pair("AccentDown", "#104498", "#68A7F5");
+            Pair("OnAccent", "#FFFFFF", "#0A2242");
+            Pair("AccentTint", "#E9F2FF", "#233E61");
+            Pair("SelectedHover", "#D9E9FF", "#2B4D77");
+            Pair("Disabled", "#738297", "#92A2B6");
             Pair("Error", "#AE2018", "#FFAAA2");
-            Pair("Success", "#10713E", "#7CD9A0");
+            Pair("Success", "#087561", "#64D8BF");
         }
 
         static SolidColorBrush Brush(string hex)

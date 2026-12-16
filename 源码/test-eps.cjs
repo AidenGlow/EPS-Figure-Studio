@@ -27,7 +27,13 @@ const type3=drawing('10 dict begin /FontType 3 def /FontMatrix [.001 0 0 .001 0 
   '/FontBBox [0 0 900 900] def /Encoding StandardEncoding def\n'+
   '/BuildChar {pop pop 1000 0 0 0 900 900 setcachedevice 0 0 moveto 450 900 lineto 900 0 lineto closepath fill} bind def\n'+
   'currentdict end /TestDelta exch definefont 52 scalefont setfont 90 20 moveto (D) show')
+const scaledType3=Buffer.from(type3.toString('ascii')
+  .replace('%%BoundingBox:', '%%Creator: Matplotlib (test fixture)\n%%BoundingBox:')
+  .replace('/FontType 3 def /FontMatrix [.001 0 0 .001 0 0]', '/FontMatrix [0.00048828125 0 0 0.00048828125 0 0]')
+  .replace('/Encoding StandardEncoding', '/FontType 3 def /Encoding StandardEncoding')
+  .replace('52 scalefont', '16 scalefont'))
 const cases=[
+  ['scaled-type3.eps',scaledType3,[240,90]],
   ['type3.eps',type3,[240,90]],
   ['missing.eps',drawing('/MissingEquationFontXYZ findfont 20 scalefont setfont 8 32 moveto (x) show'),[240,90]],
   ['symbol.eps',drawing('/Symbol findfont 28 scalefont setfont 8 32 moveto (ax+b=p DWS) show'),[240,90]],
@@ -232,6 +238,7 @@ async function main(){
           assert(result.curve[2]>result.curve[0])
           assert(Math.abs(result.line-.4)<.001)
         }
+        if(name==='scaled-type3.eps')assert(Math.abs(result.font-16)<.01,'Type 3 size')
         if(known){
           assert(Math.abs(result.font-known[0])<.01,'font size')
           assert(Math.abs(result.line-known[1])<.01,'line width')

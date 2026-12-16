@@ -140,12 +140,49 @@ def image_stats(page, images):
     return sum(coverage) * 100 / grid ** 2, resolution, colors, min((d for _, d in densities), default=None)
 
 
+def rescaled_fonts(page):
+    # Match a unique source font by its bounds. Only compensate a verified
+    # power-of-ten matrix change, never all Type 3 fonts on the page.
+    source = Path("type3-boxes.txt")
+    scales = {}
+    if not source.exists():
+        return scales
+    boxes = {}
+    for line in source.read_text(encoding="utf-8-sig").splitlines():
+        scale, *bbox = line.split()
+        boxes.setdefault(tuple(bbox), []).append(scale)
+    if not boxes:
+        return scales
+    for xref, _, kind, *_ in page.get_fonts():
+        if kind != "Type3" or not xref:
+            continue
+        matrix = page.parent.xref_get_key(xref, "FontMatrix")[1].strip("[]").split()
+        bbox = page.parent.xref_get_key(xref, "FontBBox")[1].strip("[]").split()
+        matches = boxes.get(tuple(bbox), [])
+        if len(matrix) != 6 or len(matches) != 1:
+            continue
+        try:
+            a, b, c, d, _, _ = map(float, matrix)
+            ratio = a / float(matches[0])
+        except (ValueError, ZeroDivisionError):
+            continue
+        if a == d and not b and not c:
+            for factor in (.01, .1, 10, 100):
+                if abs(ratio / factor - 1) < .0001:
+                    scales[f"Type3 ({xref} 0 R)"] = factor
+    return scales
+
+
 def inspect():
     with pdf.open("page.pdf") as doc:
         page = doc[0]
         has_paths = False
         line = None
         text = [span for span in page.get_texttrace() if span["type"] != 3 and span["chars"]]
+        scaled = rescaled_fonts(page)
+        for span in text:
+            if span["font"] in scaled:
+                span["size"] *= scaled[span["font"]]
         images = page.get_image_info()
         coverage, dpi, colors, density = image_stats(page, images)
         # Keep the smallest objects when complex plots exceed the overlay budget.

@@ -278,11 +278,10 @@ function closeEntry(i){
     return select(next,entries[next].page||0)
   }
   current=entries.indexOf(active)
-  list(false)
-  if(reference)compare.value=String(entries.indexOf(reference))
+  list(false,reference)
   if(reference===removed)where=-1
   controls()
-  if(busy||reference===removed)preview('',true)
+  if(busy||reference===removed)preview('',true,reference===removed)
   else{thumbnails();if(meta&&tileable())detail.schedule()}
 }
 function closeButton(i,file){
@@ -293,18 +292,16 @@ function closeButton(i,file){
   button.onclick=()=>closeEntry(i)
   return button
 }
-function list(reveal=true) {
-  $('bar').hidden=$('tasks').hidden=!entries.length
-  if(!entries.length)delete $('work').dataset.manual
-  if(!$('work').dataset.manual&&$('dock').value!=='left')
-    $('work').classList.toggle('fold',innerWidth<=1000&&entries.length===1)
-  compare.hidden=entries.length<2
-  if(!entries.length){focusView(false);foldPanels(false)}
-  $('tabs').replaceChildren()
-  $('count').textContent=entries.length
-  $('work').hidden=!entries.length;$('start').hidden=!!entries.length
-  $('list').replaceChildren()
-  compare.replaceChildren(new Option('差异对比','-1'))
+let listedIds=[],listedIndex=-1
+function highlightEntry(i,active){
+  const row=$('list').children[i],pick=$('tabs').children[i].firstElementChild
+  row.classList.toggle('active',active)
+  pick.classList.toggle('active',active)
+  row.firstElementChild.setAttribute('aria-current',String(active))
+  pick.setAttribute('aria-current',String(active))
+}
+function rebuildFiles(){
+  const tabs=document.createDocumentFragment(),rows=document.createDocumentFragment()
   entries.forEach(({file,thumb},i)=>{
     const button=document.createElement('button'), text=document.createElement('span')
     button.title=text.textContent=file.name
@@ -317,13 +314,43 @@ function list(reveal=true) {
     else icon.textContent=ext(file).toUpperCase()
     button.append(icon,text)
     row.append(button,closeButton(i,file))
-    $('list').append(row)
+    rows.append(row)
     const tab=document.createElement('div'),pick=document.createElement('button')
     pick.textContent=pick.title=file.name;pick.classList.toggle('active',current===i)
     pick.onclick=()=>select(i,entries[i].page||0)
-    tab.append(pick,closeButton(i,file));$('tabs').append(tab)
-    if(i!==current)compare.add(new Option('对比 · '+file.name,i))
+    pick.setAttribute('aria-current',String(i===current))
+    tab.append(pick,closeButton(i,file));tabs.append(tab)
   })
+  $('tabs').replaceChildren(tabs)
+  $('list').replaceChildren(rows)
+}
+function list(reveal=true,reference=null) {
+  $('bar').hidden=$('tasks').hidden=!entries.length
+  if(!entries.length)delete $('work').dataset.manual
+  if(!$('work').dataset.manual&&$('dock').value!=='left')
+    $('work').classList.toggle('fold',innerWidth<=1000&&entries.length===1)
+  compare.hidden=entries.length<2
+  if(!entries.length){focusView(false);foldPanels(false)}
+  $('count').textContent=entries.length
+  $('work').hidden=!entries.length;$('start').hidden=!!entries.length
+  // Reuse decoded thumbnails, keyboard focus and scroll positions on page/tab switches.
+  const changed=listedIds.length!==entries.length||entries.some((entry,i)=>entry.id!==listedIds[i])
+  if(changed){
+    rebuildFiles()
+    listedIds=entries.map(entry=>entry.id)
+  }else if(entries.length&&current!==listedIndex){
+    highlightEntry(listedIndex,false)
+    highlightEntry(current,true)
+  }
+  if(changed||current!==listedIndex){
+    const choices=document.createDocumentFragment()
+    choices.append(new Option('差异对比','-1'))
+    entries.forEach(({file},i)=>{if(i!==current)choices.append(new Option('对比 · '+file.name,i))})
+    compare.replaceChildren(choices)
+  }
+  listedIndex=current
+  compare.selectedIndex=0
+  if(reference)compare.value=String(entries.indexOf(reference))
   if(!reveal)return
   $('tabs').children[current]?.scrollIntoView({block:'nearest',inline:'nearest'})
   $('list').children[current]?.scrollIntoView({block:'nearest',inline:'nearest'})
@@ -426,7 +453,7 @@ function visual(){
   return {angle:state.angle,fx:state.fx,fy:state.fy,vision:$('vision').value,
     threshold:number('tolerance'),equal:checked('equal'),highlight:checked('diff'),mix:number('blend')/100}
 }
-function preview(msg='',preserve=false) {
+function preview(msg='',preserve=false,invalidate=false) {
   const target=item(),reference=ref(),old=image.width
   if(!target)return
   clearTimeout(blendTimer);glass.hidden=true
@@ -435,7 +462,9 @@ function preview(msg='',preserve=false) {
   const key=JSON.stringify([target.id,page,dpi,entries[number('compare')]?.id,opts])
   const cached=cache.get(key)
   $('pair').hidden=!reference
-  if(!preserve||!meta){blank();$('hint').textContent='正在打开图片…'}
+  // Retain zoom independently from the pixels of a superseded source.
+  $('hint').classList.remove('idle')
+  if(invalidate||!preserve||!meta){blank();$('hint').textContent='正在打开图片…'}
   $('name').textContent=file().name
   return action('本地渲染中…',async signal=>{
     try{
@@ -642,7 +671,8 @@ function transform(){
   const style=$('paper').style
   style.width=image.width+'px';style.height=image.height+'px'
   style.transform='translate('+x+'px,'+y+'px) scale('+scale+')'
-  $('scale').textContent=Math.round(scale*100)+'%'
+  const percent=Math.round(scale*100)+'%'
+  if($('scale').textContent!==percent)$('scale').textContent=percent
 }
 function fit(){
   if(!meta)return
@@ -696,6 +726,13 @@ function paint() {
   if(!meta)return
   updateMode()
   view.classList.toggle('draw',mode.value!=='pan')
+  drawOverlay()
+  options()
+}
+// Pointer movement only changes the draft. Recompute the export and inspection panels on commit.
+let overlayFrame=0
+function drawOverlay(){
+  if(overlayFrame){cancelAnimationFrame(overlayFrame);overlayFrame=0}
   const ctx=overlay.getContext('2d')
   ctx.clearRect(0,0,image.width,image.height)
   paintAudit(ctx)
@@ -714,8 +751,8 @@ function paint() {
     ctx.save();ctx.strokeStyle='#1368fa';ctx.lineWidth=Math.max(1,image.width/900)
     ctx.setLineDash([8,6]);ctx.strokeRect(l*image.width,t*image.height,w*image.width,h*image.height);ctx.restore()
   }
-  $('hint').textContent=hint
-  options()
+  $('hint').classList.toggle('idle',!ref()&&mode.value==='pan'&&last?.type!=='measure')
+  if($('hint').textContent!==hint)$('hint').textContent=hint
 }
 view.onpointerdown=e=>{
   if(!meta||task||drag||e.button!==0)return
@@ -744,7 +781,10 @@ view.onpointermove=e=>{
     if(i<0&&j<0)drag.shape=moved(old,p[0]-a[0],p[1]-a[1])
     else drag.shape={type:'crop',a:[i===0?p[0]:l,j===0?p[1]:t],b:[i===1?p[0]:l+w,j===1?p[1]:t+h]}
   }else drag.shape.b=p
-  paint()
+  if(!overlayFrame)overlayFrame=requestAnimationFrame(()=>{
+    overlayFrame=0
+    if(drag?.shape&&meta)drawOverlay()
+  })
 }
 view.onpointerup=e=>{
   if(e.pointerId!==drag?.id)return
@@ -772,11 +812,16 @@ function foldPanels(enabled){
 }
 function updateMode(){
   const marking=!['pan','crop'].includes(mode.value)
+  const comparing=!!ref(),hideUndo=!marking&&!edits.length
   $('ink').hidden=!marking
-  $('undo').hidden=!marking&&!edits.length
-  $('readMode').setAttribute('aria-pressed',String(!marking&&!ref()))
-  $('markMode').setAttribute('aria-pressed',String(marking))
-  $('pairMode').setAttribute('aria-pressed',String(!!ref()))
+  $('undo').hidden=hideUndo
+  pressed('readMode',!marking&&!comparing)
+  pressed('markMode',marking)
+  pressed('pairMode',comparing)
+}
+function pressed(key,active){
+  const el=$(key),value=String(active)
+  if(el.getAttribute('aria-pressed')!==value)el.setAttribute('aria-pressed',value)
 }
 $('actual').onclick=()=>zoom(1/scale)
 $('focusMode').onclick=()=>focusView(!document.body.classList.contains('focused'))
@@ -1087,8 +1132,11 @@ async function reload(force=false,replacement){
     const fresh=replacement||await entry.handle.getFile()
     if(entry!==item()||task&&!force||!force&&fresh.lastModified===entry.file.lastModified&&fresh.size===entry.file.size)return
     if(fresh.name!==entry.file.name||fresh.size>fileLimit(fresh))error(trAudit('请选择同名文件，上限 ','Select a file with the same name, max ')+fileLimit(fresh)/1048576+' MiB')
+    const old=entry.file
+    if(paths.has(old))paths.set(fresh,paths.get(old))
+    for(const job of failed)if(job.file===old)job.file=fresh
     entry.file=fresh;entry.thumb=null;entry.broken=false;entry.id=++serial
-    release();list();preview('已刷新',true)
+    refreshPreview('已刷新')
   }catch(e){if(force)message(e.message)}
   finally{checking=false}
 }
@@ -1167,14 +1215,18 @@ function setFonts(files,keepAlternatives=false){
   $('fontHint').textContent='仅本页有效，按字体内部名称匹配。请选择允许嵌入的可信字体，最多 12 个，共 16 MiB。'
   refreshEps()
 }
+function refreshPreview(msg=''){
+  const reference=entries[Number(compare.value)]
+  cancel();release();list(false,reference)
+  preview(msg,true,true)
+}
 function refreshEps(){
   repaired=new WeakMap()
   if(!entries.some(e=>ext(e.file)==='eps'))return
-  cancel();release()
   for(const entry of entries)if(ext(entry.file)==='eps'){
     entry.thumb=null;entry.broken=false;entry.id=++serial
   }
-  list(false);preview('',true)
+  refreshPreview()
 }
 $('reopen').onchange=e=>{if(e.target.files.length)reload(true,e.target.files[0]);e.target.value=''}
 setInterval(()=>{if(!document.hidden&&checked('watch')&&item()?.handle)reload()},2000)

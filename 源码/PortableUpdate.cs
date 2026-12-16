@@ -80,37 +80,76 @@ namespace EpsReader
             }
         }
         // A candidate is always created beside this executable, never at a path from JSON.
-        static async Task Download(HttpClient client,Release r,string path,CancellationToken token){
-            var a=Select(r);
-            var url=new Uri(Releases+"/download/"+r.tag_name+"/"+Asset);
+        // Restart at the official URL for every attempt. Signed redirect URLs can expire.
+        static async Task Transfer(HttpClient client, Uri origin, FileStream dest, long size, CancellationToken token){
+            var url=origin;
             for(int step=0;step<4;step++){
-                using(var reply=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false)){
-                    if((int)reply.StatusCode>=300 && (int)reply.StatusCode<400){
-                        url=new Uri(url,reply.Headers.Location);
-                        if(url.Scheme!="https"||!url.IsDefaultPort||url.UserInfo!=""||
-                           !(url.Host=="github.com"||url.Host=="release-assets.githubusercontent.com"||
-                             url.Host=="objects.githubusercontent.com"))throw new InvalidDataException();
-                        continue;
-                    }
-                    reply.EnsureSuccessStatusCode();
-                    if(reply.Content.Headers.ContentLength.HasValue && reply.Content.Headers.ContentLength.Value!=a.size)
-                        throw new InvalidDataException();
-                    using(var input=await reply.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                    using(var dest=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true))
-                    using(token.Register(()=>input.Dispose())){
-                        var buffer=new byte[65536];int n;
-                        while((n=await input.ReadAsync(buffer,0,buffer.Length,token).ConfigureAwait(false))>0){
-                            if(dest.Position+n>a.size)throw new InvalidDataException();
-                            await dest.WriteAsync(buffer,0,n,token).ConfigureAwait(false);
+                using(var request=new HttpRequestMessage(HttpMethod.Get,url)){
+                    if(dest.Position>0)request.Headers.Range=new System.Net.Http.Headers.RangeHeaderValue(dest.Position,null);
+                    using(var reply=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false)){
+                        int code=(int)reply.StatusCode;
+                        if(code>=300 && code<400){
+                            if(reply.Headers.Location==null)throw new InvalidDataException();
+                            url=new Uri(url,reply.Headers.Location);
+                            if(url.Scheme!="https"||!url.IsDefaultPort||url.UserInfo!=""||
+                               !(url.Host=="github.com"||url.Host=="release-assets.githubusercontent.com"||
+                                 url.Host=="objects.githubusercontent.com"))throw new InvalidDataException();
+                            continue;
                         }
+                        if(code==408 || code==429 || code>=500)throw new HttpRequestException();
+                        var headers=reply.Content.Headers;
+                        if(code==206){
+                            var range=headers.ContentRange;
+                            if(range==null || range.Unit!="bytes" || range.From!=dest.Position ||
+                               range.To!=size-1 || range.Length!=size)throw new InvalidDataException();
+                        }else if(code==200){
+                            // A server may ignore Range. Never append a complete response.
+                            if(dest.Position!=0){dest.SetLength(0);dest.Position=0;}
+                        }else throw new InvalidDataException();
+                        if(headers.ContentLength.HasValue && headers.ContentLength.Value!=size-dest.Position)
+                            throw new InvalidDataException();
+                        using(var input=await reply.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                        using(var idle=CancellationTokenSource.CreateLinkedTokenSource(token))
+                        using(idle.Token.Register(()=>input.Dispose())){
+                            var buffer=new byte[65536];
+                            while(dest.Position<size){
+                                idle.CancelAfter(TimeSpan.FromSeconds(45));
+                                int n=await input.ReadAsync(buffer,0,buffer.Length,idle.Token).ConfigureAwait(false);
+                                idle.CancelAfter(Timeout.Infinite);
+                                if(n==0)throw new EndOfStreamException();
+                                if(dest.Position+n>size)throw new InvalidDataException();
+                                await dest.WriteAsync(buffer,0,n,token).ConfigureAwait(false);
+                            }
+                        }
+                        return;
                     }
-                    Verify(path,a,ParseTag(r.tag_name));return;
                 }
             }
             throw new InvalidDataException();
         }
+        static async Task Download(HttpClient client,Release r,string path,CancellationToken token){
+            var a=Select(r);
+            var url=new Uri(Releases+"/download/"+r.tag_name+"/"+Asset);
+            token.ThrowIfCancellationRequested();
+            using(var dest=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.Delete,65536,true)){
+                for(int attempt=0;;attempt++){
+                    token.ThrowIfCancellationRequested();
+                    try{
+                        await Transfer(client,url,dest,a.size,token).ConfigureAwait(false);
+                        break;
+                    }catch(Exception ex){
+                        token.ThrowIfCancellationRequested();
+                        if(attempt>=3 || !(ex is IOException || ex is HttpRequestException ||
+                            ex is OperationCanceledException || ex is ObjectDisposedException || ex is WebException))throw;
+                    }
+                    await Task.Delay(1000<<attempt,token).ConfigureAwait(false);
+                }
+            }
+            token.ThrowIfCancellationRequested();
+            Verify(path,a,ParseTag(r.tag_name));
+        }
         static string T(string cn,string en){return Language.T(cn,en);}
-        static string stage;
+        static string stage, candidate;
         static Release found;
         static CancellationTokenSource active;
         static event Action Changed;
@@ -123,9 +162,8 @@ namespace EpsReader
         }
         static async Task Check(bool install,bool automatic){
             if(Store||active!=null||closing||stage!=null)return;
-            var cancel=active=new CancellationTokenSource(TimeSpan.FromMinutes(4));
+            var cancel=active=new CancellationTokenSource();
             var token=cancel.Token;
-            string candidate=null;
             failed=false;Notify();
             try{
                 ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
@@ -140,14 +178,15 @@ namespace EpsReader
                     token.ThrowIfCancellationRequested();
                     if(install && ParseTag(found.tag_name)>Current){
                         candidate=Exe+"."+Guid.NewGuid().ToString("N")+".part";
-                        await Task.Run(()=>Download(client,found,candidate,token));
+                        var path=candidate;
+                        await Task.Run(()=>Download(client,found,path,token),token);
                         token.ThrowIfCancellationRequested();
                         stage=candidate;candidate=null;
                     }
                     if(automatic)DpiOptions.Remember("UpdateDay",Day());
                 }
-            }catch(Exception){failed=!closing && (!automatic||Enabled);}
-            finally{Clean(candidate);active=null;cancel.Dispose();Notify();}
+            }catch(Exception){failed=!closing && !token.IsCancellationRequested;}
+            finally{Clean(candidate);candidate=null;active=null;cancel.Dispose();Notify();}
         }
         static int Day(){return (int)(DateTime.UtcNow.Ticks/TimeSpan.TicksPerDay);}
         public static async void Start(Window owner){
@@ -177,6 +216,7 @@ namespace EpsReader
         public static void Finish(){
             closing=true;
             if(active!=null)active.Cancel();
+            Clean(candidate);
             if(Store||stage==null)return;
             try{
                 using(var gate=new FileStream(Exe+".update.lock",FileMode.CreateNew,FileAccess.Write,
@@ -210,7 +250,7 @@ namespace EpsReader
             Action show=delegate{
                 bool newer=found!=null && ParseTag(found.tag_name)>Current;
                 check.IsEnabled=active==null && stage==null;
-                cancel.Visibility=stage==null?Visibility.Collapsed:Visibility.Visible;
+                cancel.Visibility=stage==null && active==null?Visibility.Collapsed:Visibility.Visible;
                 install.Visibility=newer && check.IsEnabled ? Visibility.Visible:Visibility.Collapsed;
                 notes.Text=newer ? found.body??"" : "";
                 notes.Visibility=notes.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
@@ -226,7 +266,7 @@ namespace EpsReader
             window.Closed+=delegate{Changed-=show;};
             check.Click+=async delegate{await Check(false,false);};
             install.Click+=async delegate{await Check(true,false);};
-            cancel.Click+=delegate{Clean(stage);stage=null;Notify();};
+            cancel.Click+=delegate{if(active!=null)active.Cancel();Clean(stage);stage=null;Notify();};
             enabled.Click+=async delegate{
                 bool on=enabled.IsChecked==true;
                 DpiOptions.Remember("AutoUpdate",on?1:0);

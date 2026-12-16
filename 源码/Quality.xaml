@@ -5,8 +5,8 @@
     <StackPanel>
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-          <Button x:Name="Side" Content="靠左" FontSize="12" Padding="8,2" MinHeight="27" Margin="0,0,5,0"/>
-          <Button x:Name="Float" Content="浮动" FontSize="12" Padding="8,2" MinHeight="27" Margin="0,0,3,0"/>
+          <Button x:Name="Side" Style="{DynamicResource Quiet}" Content="靠左" FontSize="12" Padding="8,2" MinHeight="27" Margin="0,0,5,0"/>
+          <Button x:Name="Float" Style="{DynamicResource Quiet}" Content="浮动" FontSize="12" Padding="8,2" MinHeight="27" Margin="0,0,3,0"/>
           <Button x:Name="ClosePanel" ToolTip="收起图片体检" AutomationProperties.Name="收起图片体检"
                   Width="26" Height="27" MinHeight="27" Style="{DynamicResource Quiet}" Padding="0">
             <Path Data="M1,1 L11,11 M11,1 L1,11" StrokeThickness="1.5" Stroke="{DynamicResource Muted}" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
@@ -18,7 +18,7 @@
       <DockPanel Margin="0,6,5,0">
         <Image x:Name="Thumbnail" DockPanel.Dock="Right" Width="50" Height="29" Margin="8,0,0,0" Stretch="Uniform"
                RenderOptions.BitmapScalingMode="HighQuality"/>
-        <TextBlock x:Name="Name" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="Name" FontSize="13" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
       </DockPanel>
     </StackPanel>
   </Border>
@@ -29,16 +29,18 @@
     </DockPanel>
   </Border>
   <ScrollViewer x:Name="Details" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Margin="15,6,15,12">
+    <StackPanel Margin="12,8,12,12">
       <TextBlock x:Name="Progress" Text="正在检查图片…" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,12"/>
-      <StackPanel x:Name="AuditPanel" Visibility="Collapsed" Margin="0,0,0,12">
+      <Border Visibility="{Binding Visibility, ElementName=AuditPanel}" Background="{DynamicResource CanvasTone}"
+              BorderThickness="1" BorderBrush="{DynamicResource Hairline}" CornerRadius="6" Padding="8" Margin="0,0,0,10">
+      <StackPanel x:Name="AuditPanel" Visibility="Collapsed">
         <WrapPanel>
           <TextBlock Text="整图排版预检" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0"/>
           <Button x:Name="AuditCsv" Content="批量体检 CSV" Padding="8,3" MinHeight="28"/>
         </WrapPanel>
         <WrapPanel Margin="0,7,0,0">
           <TextBlock Text="栏宽 mm" VerticalAlignment="Center" Margin="0,0,6,0"/>
-          <TextBox x:Name="ColumnMm" Width="62" Text="85" VerticalContentAlignment="Center"/>
+          <TextBox x:Name="ColumnMm" Width="54" Text="85" VerticalContentAlignment="Center"/>
           <Button x:Name="SingleWidth" Content="85" Margin="5,0" Padding="10,2" MinHeight="28"/>
           <Button x:Name="DoubleWidth" Content="180" Padding="10,2" MinHeight="28"/>
         </WrapPanel>
@@ -48,18 +50,19 @@
           <TextBox x:Name="LimitLine" Text="0.3" Margin="0,0,4,0" ToolTip="最细线宽 pt"/>
           <TextBox x:Name="LimitDpi" Text="300" ToolTip="最低 DPI"/>
         </UniformGrid>
-        <TextBlock x:Name="AuditResult" TextWrapping="Wrap" FontSize="13" Margin="0,6"/>
+        <TextBlock x:Name="AuditResult" TextWrapping="Wrap" FontSize="13" LineHeight="20" Margin="0,8"/>
         <WrapPanel>
           <Button x:Name="LocateSmall" Content="定位最小字号" Padding="8,3" MinHeight="28" Margin="0,0,5,0"/>
           <Button x:Name="HighlightRisk" Content="高亮风险" Padding="8,3" MinHeight="28"/>
           <Button x:Name="LocateFont" Content="定位替换字体" Visibility="Collapsed" Padding="8,3" MinHeight="28"/>
         </WrapPanel>
       </StackPanel>
+      </Border>
       <ItemsControl x:Name="Rows" FontSize="13">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
             <Grid Margin="0,6">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="106"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <TextBlock Text="{Binding Key}" Margin="0,0,6,0" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
                 <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" FontWeight="Medium" Foreground="{DynamicResource Ink}"/>
             </Grid>

@@ -39,6 +39,24 @@ namespace EpsReader
             return report;
         }
 
+        // Bound the metadata probe independently of the size of the EPS.
+        static void SourceType3(string path, string folder)
+        {
+            using (var input = new StreamReader(path, System.Text.Encoding.ASCII, false))
+            {
+                var head = new char[4096];
+                int n = input.ReadBlock(head, 0, head.Length);
+                if (!new string(head, 0, n).Contains("%%Creator: Matplotlib")) return;
+                var tail = new char[524288 - head.Length];
+                string source = new string(head, 0, n) + new string(tail, 0, input.ReadBlock(tail, 0, tail.Length));
+                const string pattern = @"/FontMatrix\s*\[\s*([\d.]{2,18})\s+0\s+0\s+\1\s+0\s+0\s*\]\s+def\s+/FontBBox\s*\[([-\d\s]{7,64})\]\s+def\s+/FontType\s+3\s+def";
+                var boxes = System.Text.RegularExpressions.Regex.Matches(source, pattern)
+                    .Cast<System.Text.RegularExpressions.Match>().Take(128)
+                    .Select(m => m.Groups[1].Value + " " + string.Join(" ", m.Groups[2].Value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)));
+                File.WriteAllLines(Path.Combine(folder, "type3-boxes.txt"), boxes);
+            }
+        }
+
         void Vector(string path, CancellationToken token)
         {
             bool eps = ImageConversion.IsEps(path);
@@ -63,6 +81,7 @@ namespace EpsReader
                 if (replacements.Count != 0)
                     Add("EPS 字体替换", string.Join(" · ", replacements) + Language.T("（请核对公式，可在设置中补充字体）",
                         " (Check equations. Add fonts in Settings.)"));
+                if (eps) SourceType3(path, work.Path);
                 FigureFiles.Tool(work.Path, "inspect", token);
                 Audit.Read(Path.Combine(work.Path,"regions.tsv"));
                 foreach (string line in File.ReadAllLines(Path.Combine(work.Path, "stats.txt")))

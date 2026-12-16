@@ -1,8 +1,8 @@
 # 科研图阅 · 在线 EPS 阅读器与 Windows 科研图片转换工具
 
-**v1.12.1**　便携版可选择自动更新，网页版自动准备离线更新。完善了中英文切换、体检报告和操作提示。详见[使用说明](使用说明.md)。
+**v1.13.0**　桌面版和网页版更新了图片工作区，改善 Origin EMF 图形显示和多图切换。详见[使用说明](使用说明.md)。
 
-**[网页版 · 在线打开 EPS](https://aidenglow.github.io/EPS-Reader/app/)**　|　**[下载 v1.12.1 · Windows x64 EXE](https://github.com/AidenGlow/EPS-Reader/releases/latest/download/EPS-Reader-Windows-x64.exe)**　|　[Microsoft Store](https://apps.microsoft.com/detail/9NL3NT25GMFN)　|　[官网](https://aidenglow.github.io/EPS-Reader/)　|　[EPS 打开与转换教程](https://aidenglow.github.io/EPS-Reader/eps/)　|　[源码 ZIP](https://github.com/AidenGlow/EPS-Reader/archive/refs/tags/v1.12.1.zip)
+**[网页版 · 在线打开 EPS](https://aidenglow.github.io/EPS-Reader/app/)**　|　**[下载 v1.13.0 · Windows x64 EXE](https://github.com/AidenGlow/EPS-Reader/releases/latest/download/EPS-Reader-Windows-x64.exe)**　|　[Microsoft Store](https://apps.microsoft.com/detail/9NL3NT25GMFN)　|　[官网](https://aidenglow.github.io/EPS-Reader/)　|　[EPS 打开与转换教程](https://aidenglow.github.io/EPS-Reader/eps/)　|　[源码 ZIP](https://github.com/AidenGlow/EPS-Reader/archive/refs/tags/v1.13.0.zip)
 
 [English guide](https://aidenglow.github.io/EPS-Reader/en/) · [Open EPS online](https://aidenglow.github.io/EPS-Reader/app/#lang=en) · [PDF to TIFF & DPI calculator](https://aidenglow.github.io/EPS-Reader/en/#calculator)
 

@@ -48,7 +48,7 @@ function plot(){
   }
   const header=rec(1,88)
   ;[109,59,290,139,2540,1270,7620,3810,0x464d4520,65536].forEach((n,i)=>header.writeUInt32LE(n,8+4*i))
-  header.writeUInt16LE(3,56)
+  header.writeUInt16LE(5,56)
   ;[1000,1000,254,254].forEach((n,i)=>header.writeUInt32LE(n,72+4*i))
   const select=id=>rec(37,12).writeUInt32LE(id,8)
   select(0x80000004)
@@ -57,17 +57,78 @@ function plot(){
     ;[left,60,left+width,100,3].forEach((n,i)=>shape.writeUInt32LE(n,8+4*i))
     ;[left,100,left+width/2,60,left+width,100].forEach((n,i)=>shape.writeInt16LE(n,28+2*i))
   }
+  // EMF+ dual transparency: XOR, scaled dithered path, XOR. Clip reset
+  // inside SaveDC must allow this path and restore the outer clip afterwards.
+  const words=(type,size,...data)=>{
+    const r=rec(type,size)
+    data.forEach((n,i)=>r.writeUInt32LE(n,8+i*4))
+    return r
+  }
+  const invert=()=>words(76,100,195,60,219,74,195,60,25,15,0x5a0049)
+  const scale=k=>{
+    const r=rec(36,36)
+    r.writeFloatLE(k,8);r.writeFloatLE(k,20);r.writeUInt32LE(2,32)
+  }
+  rec(33,8);words(30,24,100,50,110,60);rec(33,8)
+  words(98,12,1);words(75,16,0,5);select(0x80000004)
+  invert();words(20,12,9);words(24,12,0xffffff);scale(.5)
+  const brush=words(94,116,4,0,36,48,84,32,0,40,8,8,0x10001,0,32,0,0,0,0,0,0xffffff)
+  for(let i=84;i<116;i+=4)brush[i]=0x55
+  select(4);words(19,12,2);rec(59,8);words(27,16,390,120)
+  const curve=words(88,40,0,0,0,0,3)
+  ;[390,135,440,135,440,120].forEach((n,i)=>curve.writeInt16LE(n,28+2*i))
+  words(54,16,440,150)
+  const line=words(89,32,0,0,0,0,1)
+  line.writeInt16LE(390,28);line.writeInt16LE(150,30)
+  rec(61,8);rec(60,8);rec(62,24)
+  words(19,12,1);select(0x80000004);scale(2);words(24,12,0);words(20,12,13)
+  invert();words(34,12,0xffffffff)
+  words(43,24,195,60,220,75);words(34,12,0xffffffff)
+  words(76,100,195,60,219,74,195,60,25,15,0xaa0029)
+  // The same cubic marker has separate fill and outline records. Coordinates
+  // and stroke width use subpixel units until the inverse transform.
+  const marker=x=>{
+    const r=words(85,80,0,0,0,0,13)
+    const xy=[6,0, 6,3, 3,6, 0,6, -3,6, -6,3, -6,0, -6,-3, -3,-6, 0,-6, 3,-6, 6,-3, 6,0]
+    xy.forEach((n,i)=>r.writeInt16LE(8*(n+(i%2?90:x)),28+i*2))
+  }
+  rec(33,8);words(58,12,10);scale(.125)
+  select(0x80000004);rec(59,8);marker(204);rec(60,8);rec(62,24)
+  words(38,28,1,0,16,0,0);select(1);marker(224)
+  scale(8);words(34,12,0xffffffff);words(40,12,1)
+  // A clipped, transformed DIB and an independent SRCPAINT/SRCAND pair.
+  // The fixture is deliberately tiny so that a vertical flip or a lost mask
+  // changes the tested pixels even in the thumbnail.
+  rec(33,8)
+  rec(59,8);words(27,16,258,110)
+  words(5,52,0,0,0,0,3,263,110,270,110,275,110)
+  words(54,16,275,130);words(54,16,258,130);rec(61,8);rec(60,8);words(67,12,5)
+  const xf=rec(36,36)
+  xf.writeFloatLE(1,8);xf.writeFloatLE(1,20);xf.writeFloatLE(258,24);xf.writeFloatLE(110,28);xf.writeUInt32LE(2,32)
+  function bitmap(x,y,w,h,depth,rop,colors=[]){
+    const offset=120+4*colors.length
+    return words(81,offset+8,0,0,0,0,x,y,0,0,2,2,80,offset-80,offset,8,0,rop,w,h,
+      40,2,2,depth*65536+1,0,8,0,0,colors.length,0,...colors)
+  }
+  const pal=Array(256).fill(0);pal[1]=0xff0000;pal[2]=0x0000ff
+  const indexed=bitmap(0,0,32,20,8,0xcc0020,pal)
+  indexed.writeUInt16LE(0x0202,1144);indexed.writeUInt16LE(0x0101,1148)
+  words(34,12,0xffffffff)
+  const mask=bitmap(200,105,20,10,1,0xee0086,[0,0xffffff])
+  mask[128]=mask[132]=0x80
+  const pixels=bitmap(200,105,20,10,16,0x8800c6)
+  pixels.writeUInt32LE(0x7fff03e0,120);pixels.writeUInt32LE(0x7fff03e0,124)
   rec(22,12).writeUInt32LE(24,8)
-  for(const [handle,angle,x] of [[1,0,110],[2,900,242]]){
+  for(const [handle,angle,x] of [[1,0,110],[2,900,242],[3,0,180]]){
     const font=rec(82,332)
-    font.writeUInt32LE(handle,8);font.writeInt32LE(-14,12)
+    font.writeUInt32LE(handle,8);font.writeInt32LE(handle===3?-2:-14,12)
     font.writeInt32LE(angle,20);font.writeInt32LE(angle,24)
     font.writeInt32LE(400,28);font.write('Arial',40,'utf16le')
     select(handle)
     const text=rec(84,100)
     text.writeInt32LE(x,36);text.writeInt32LE(135,40)
     text.writeUInt32LE(4,44);text.writeUInt32LE(76,48);text.writeUInt32LE(84,72)
-    text.write('TEST',76,'utf16le')
+    text.write(handle===3?'    ':'TEST',76,'utf16le')
     for(let i=0;i<4;i++)text.writeUInt32LE(11,84+4*i)
   }
   rec(14,20).writeUInt32LE(20,16)
@@ -194,7 +255,7 @@ async function run(){
     assert.deepEqual([tag(256),tag(257),tag(277),tag(338)],[600,300,4,2])
     assert.equal(zlib.inflateSync(transparent.subarray(tag(273),tag(273)+tag(279)))[3],0)
     await click('clear')
-    console.log('PASS EMF frame, stroke, fill, labels, transparent TIFF')
+    console.log('PASS EMF frame, stroke, fill, scaled mask, cubic markers, clipped and masked DIBs, labels, whitespace, transparent TIFF')
     async function grayCheck(buffer,expected,width){
       await p.setInputFiles('#files',{name:'gray.tif',mimeType:'image/tiff',buffer})
       await ready()

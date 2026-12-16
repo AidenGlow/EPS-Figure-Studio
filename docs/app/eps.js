@@ -58,6 +58,17 @@ export function epsInput(file,override,info={},prolog=''){
   const reader=new FileReaderSync()
   const read=blob=>new Uint8Array(reader.readAsArrayBuffer(blob))
   const ps=postscript(file,read)
+  // Ghostscript can rescale a Type 3 font matrix and its text size inversely.
+  // Retain only matching source font bounds, never the program or font bytes.
+  if(!info.type3Boxes&&latin.decode(read(ps.slice(0,4096))).includes('%%Creator: Matplotlib')){
+    const source=latin.decode(read(ps.slice(0,524288)))
+    const pattern=/\/FontMatrix\s*\[\s*([\d.]{2,18})\s+0\s+0\s+\1\s+0\s+0\s*\]\s+def\s+\/FontBBox\s*\[([-\d\s]{7,64})\]\s+def\s+\/FontType\s+3\s+def/g
+    info.type3Boxes=[]
+    for(const [,scale,box] of source.matchAll(pattern)){
+      if(+scale>0)info.type3Boxes.push([box.trim().split(/\s+/).map(Number).join(','),+scale])
+      if(info.type3Boxes.length===128)break
+    }
+  }
   const box=override||bounds(ps,read)
   if(!box)return null
   if(!override)info.declared=box

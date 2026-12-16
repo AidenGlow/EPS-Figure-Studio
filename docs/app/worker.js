@@ -125,8 +125,35 @@ async function prepareEPS(file,substitutions){
     })
   }finally{worker.terminate()}
 }
+// Match by font bounds and compare the original and PDF font matrices.
+// Only compensate a verified power-of-ten change in the unit scale.
+function rescaledFonts(page,boxes){
+  const scales=new Map()
+  if(!boxes?.length)return scales
+  const target=page.getObject(),fonts=target.get('Resources','Font')
+  try{
+    fonts.forEach(font=>{
+      try{
+        const type=font.get('Subtype')
+        try{if(type.asName()!=='Type3')return}finally{type.destroy()}
+        const matrix=font.get('FontMatrix'),bounds=font.get('FontBBox')
+        try{
+          const m=matrix.asJS(),box=bounds.asJS()
+          if(!Array.isArray(m)||!Array.isArray(box)||m.length!==6||m[0]!==m[3]||m[1]||m[2])return
+          const key=box.join(','),matches=boxes.filter(([id])=>id===key)
+          if(matches.length!==1)return
+          const ratio=m[0]/matches[0][1]
+          const factor=[.01,.1,10,100].find(f=>Math.abs(ratio/f-1)<.0001)
+          if(factor)scales.set('Type3 ('+font.asIndirect()+' 0 R)',factor)
+        }finally{matrix.destroy();bounds.destroy()}
+      }finally{font.destroy()}
+    })
+  }finally{fonts.destroy();target.destroy()}
+  return scales
+}
 function inspect(page,meta) {
   try {
+    const scaled=rescaledFonts(page,meta.type3Boxes)
     const text=page.toStructuredText('preserve-images')
     let images=0, small=Infinity, res=Infinity
     const fonts=new Set(),boxes=coverage(meta)
@@ -135,10 +162,11 @@ function inspect(page,meta) {
       onChar(c,origin,font,size,quad){
         let name
         try{
-          if(fonts.size<6||replaced.size)name=font.getName()
+          if(fonts.size<6||replaced.size||scaled.size)name=font.getName()
           if(fonts.size<6)fonts.add(name)
         }finally{font.destroy()}
         if(size>0&&c.trim()){
+          if(scaled.has(name))size*=scaled.get(name)
           small=Math.min(small,size)
           const [a,b,c1,d,e,f,g,h]=quad
           const box=[Math.min(a,c1,e,g),Math.min(b,d,f,h),Math.max(a,c1,e,g),Math.max(b,d,f,h)]
@@ -265,7 +293,8 @@ function render(source,w,h,area,m,alpha,consume=true,viewport) {
   const canvas=new OffscreenCanvas(w,h), ctx=canvas.getContext('2d',{willReadFrequently:true})
   if(!alpha){ctx.fillStyle='white';ctx.fillRect(0,0,w,h)}
   if(source.drawEmf){
-    source.drawEmf(ctx,w,h,area)
+    if(viewport)ctx.translate(0,-viewport.box[1])
+    source.drawEmf(ctx,w,viewport?.H||h,area)
   } else if(source.bitmap) {
     const {width,height}=source.bitmap
     ctx.drawImage(source.bitmap,area[0]*width,area[1]*height,area[2]*width,area[3]*height,0,-(viewport?.box[1]||0),w,viewport?.H||h)
@@ -415,7 +444,7 @@ async function run({file,index=0,svg,ref,refSvg,refApproved,refInfo,fmt,dpi,area
     if(meta.vector) meta.previewDpi=dpi*factor
   }
   if(opts.stream&&['png','tiff','tif'].includes(fmt)&&vectorSafe&&!angle&&!fx&&!fy&&!margin&&
-      !source.drawEmf&&(opts.stream==='disk'||w*h>=4e6)){
+      (!source.drawEmf||w*h>opts.cap)&&(opts.stream==='disk'||w*h>=4e6)){
     const low=opts.cap<24e6,disk=opts.stream==='disk'
     check(w,h,disk?(low?48e6:120e6):(low?24e6:48e6))
     const {strips}=await import('./strips.js')

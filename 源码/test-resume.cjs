@@ -38,10 +38,15 @@ async function run(){
     assert.equal(counts.get(bad),2)
     assert.equal(counts.get(fail),3)
     assert.equal(await p.evaluate(()=>!!navigator.serviceWorker.controller),false)
+    // A failed manual retry must not block subsequent checks indefinitely.
+    await p.evaluate(()=>document.getElementById('updates').click())
+    await p.waitForFunction(()=>/缓存失败|安装失败/.test(document.getElementById('offline').textContent))
+    assert.equal(counts.get(fail),6)
     recovering=true
     await p.evaluate(()=>document.getElementById('updates').click())
-    await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
-    assert.equal(counts.get(fail),4)
+    await p.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:12000})
+    assert.equal(counts.get(fail),7)
+    console.log('PASS consecutive failed installs, retry without reload')
     assert.equal(counts.get(bad),2)
     for(const id of small.parts.concat(large.parts.slice(1,-1)))assert.equal(counts.get(id),1,id)
     assert(!counts.has('gs.wasm')&&!counts.has('mupdf-wasm.wasm'))

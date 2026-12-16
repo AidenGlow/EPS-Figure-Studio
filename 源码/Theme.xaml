@@ -15,7 +15,7 @@
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template"><Setter.Value>
       <ControlTemplate TargetType="Button">
-        <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="4" BorderThickness="1"
+        <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="6" BorderThickness="1"
                 BorderBrush="{TemplateBinding BorderBrush}" Padding="{TemplateBinding Padding}">
           <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
         </Border>
@@ -40,16 +40,25 @@
       <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="{DynamicResource AccentDown}"/></Trigger>
     </Style.Triggers>
   </Style>
+  <Style x:Key="TabActive" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+    <Setter Property="Background" Value="{DynamicResource AccentTint}"/>
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource SelectedHover}"/></Trigger>
+    </Style.Triggers>
+  </Style>
   <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Padding" Value="9,4"/>
+    <Setter Property="Padding" Value="8,3"/>
   </Style>
   <Style x:Key="Soft" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
     <Setter Property="Background" Value="{DynamicResource AccentTint}"/>
   </Style>
   <Style x:Key="ToolToggle" TargetType="ToggleButton">
+    <Setter Property="Padding" Value="8,3"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
@@ -57,7 +66,7 @@
     <Setter Property="MinHeight" Value="32"/>
     <Setter Property="Template"><Setter.Value>
       <ControlTemplate TargetType="ToggleButton">
-        <Border x:Name="Box" Background="{TemplateBinding Background}" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" CornerRadius="4" Padding="10,4">
+        <Border x:Name="Box" Background="{TemplateBinding Background}" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" CornerRadius="6" Padding="{TemplateBinding Padding}">
           <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
         </Border>
         <ControlTemplate.Triggers>
@@ -113,7 +122,7 @@
         <Grid>
           <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
             <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
-              <Border x:Name="Base" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource Edge}" Background="{DynamicResource Field}"/>
+              <Border x:Name="Base" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Edge}" Background="{DynamicResource Field}"/>
               <ControlTemplate.Triggers>
                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Base" Property="BorderBrush" Value="{DynamicResource Muted}"/></Trigger>
                 <Trigger Property="IsChecked" Value="True"><Setter TargetName="Base" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
