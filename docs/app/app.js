@@ -1331,7 +1331,7 @@ function batch(tasks,split=false){
     if(!dir){
       if(failed.length)zip['errors.txt']=new TextEncoder().encode(rows.filter((_,i)=>pending.has(tasks[i])).map(el=>el.textContent).join('\n'))
       const {bytes}=await job({zip},signal);signal.throwIfAborted()
-      download(bytes,'科研图阅_'+fmt+'.zip')
+      download(bytes,'EPS Figure Studio_'+fmt+'.zip')
     }else record(fmt)
     return failed.length?'失败 '+failed.length+' 项，见进度列表':'批量处理完成'
   })

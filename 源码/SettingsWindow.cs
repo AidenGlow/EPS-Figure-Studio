@@ -13,7 +13,7 @@ namespace EpsReader
 {
     internal static class SettingsWindow
     {
-        const string App = "科研图阅";
+        const string App = "EPS Figure Studio";
         static readonly string Exe = Assembly.GetExecutingAssembly().Location;
         static readonly Version Current = PortableUpdate.Current;
 
@@ -87,7 +87,7 @@ namespace EpsReader
             var theme = (ComboBox)dialog.FindName("ThemeMode");
             theme.SelectedIndex = Theme.Mode;
             theme.SelectionChanged += delegate { Theme.SetMode(theme.SelectedIndex); };
-            ((TextBlock)dialog.FindName("VersionTitle")).Text = Language.T("科研图阅","Figure Viewer")+"  v" + Current.ToString(3);
+            ((TextBlock)dialog.FindName("VersionTitle")).Text = "EPS Figure Studio"+"  v" + Current.ToString(3);
             ((TextBlock)dialog.FindName("Extensions")).Text = string.Join("   ", FigureFiles.All);
 
             var update = (TextBlock)dialog.FindName("UpdateInfo");
@@ -114,8 +114,13 @@ namespace EpsReader
                         using (var key = Registry.CurrentUser.CreateSubKey(path))
                             key.SetValue(name, value, RegistryValueKind.String);
                     });
+                    // Retire only our previous alias when the user registers this copy.
+                    using (var apps = Registry.CurrentUser.OpenSubKey(@"Software\RegisteredApplications", true))
+                        if (apps != null && string.Equals(apps.GetValue("科研图阅") as string,
+                            @"Software\AidenGlow\SciView\Capabilities", StringComparison.OrdinalIgnoreCase))
+                            apps.DeleteValue("科研图阅", false);
                     SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
-                    info.Text = Language.T("已注册，请在 Windows 中选择科研图阅。","Registered. Choose Figure Viewer in Windows settings.");
+                    info.Text = Language.T("已注册，请在 Windows 中选择 EPS Figure Studio。","Registered. Choose EPS Figure Studio in Windows settings.");
                     Launch("ms-settings:defaultapps?registeredAppUser=" + Uri.EscapeDataString(App));
                 }
                 catch (Exception ex) { info.Text = Language.T("操作失败 · ","Action failed · ") + ex.Message; }

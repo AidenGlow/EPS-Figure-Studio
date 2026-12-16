@@ -4,6 +4,7 @@
 # 编译的单文件程序通过 GitHub Releases 分发
 /EPS阅读器.exe
 /科研图阅.exe
+/EPS Figure Studio.exe
 /.vs/
 **/bin/
 **/obj/

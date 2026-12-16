@@ -31,7 +31,7 @@ namespace EpsReader
         {
             Find<Button>("Language").Click += delegate { Language.Switch(window);
                 quality.Translate();
-                if (files.Count!=0) window.Title=filename.Text+Language.T(" · 科研图阅"," · Figure Viewer");
+                if (files.Count!=0) window.Title=filename.Text+" · EPS Figure Studio";
                 if (Marking) DrawMarks();
                 if (Selecting) ReportSelection();
                 if (files.Count != 0) SyncGallery();
@@ -126,7 +126,7 @@ namespace EpsReader
             drawing = null; picture.Source = null; viewport.Visibility = Visibility.Hidden;
             filename.Text = status.Text = ""; filename.ToolTip = null;
             PreviewCache.Clear();
-            window.Title = Language.Label("科研图阅 1.13.0");
+            window.Title = Language.Label("EPS Figure Studio 1.13.1");
             PaintTabs(); UpdateControls();
             ShowMessage(Language.T("将图片或文件夹拖到这里","Drop images or a folder here"), Language.Label("打开文件夹后，使用 ← 和 → 浏览图片"));
             sample.Visibility = Visibility.Visible;

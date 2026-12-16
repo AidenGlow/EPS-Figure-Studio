@@ -19,10 +19,10 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 
 [assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.13.0.0")]
+[assembly: AssemblyFileVersion("1.13.1.0")]
 [assembly: AssemblyCopyright("Copyright © 2026 AidenGlow · AGPL-3.0-only")]
-[assembly: AssemblyProduct("科研图阅")]
-[assembly: AssemblyTitle("科研图阅")]
+[assembly: AssemblyProduct("EPS Figure Studio")]
+[assembly: AssemblyTitle("EPS Figure Studio")]
 
 namespace EpsReader
 {
@@ -99,6 +99,7 @@ namespace EpsReader
             };
             Find<ToggleButton>("FocusMode").Click += delegate { SetFocusMode(!focusMode); };
             window.SizeChanged += delegate {
+                Find<TextBlock>("BrandLabel").Visibility = window.ActualWidth < 940 ? Visibility.Collapsed : Visibility.Visible;
                 if (files.Count>0 && !galleryManual && galleryToggle.IsChecked!=(files.Count>1 && window.ActualWidth>=980))
                     SyncGallery();
             };
@@ -282,7 +283,7 @@ namespace EpsReader
                 if (closing || token.IsCancellationRequested) return;
                 if (selected.Count == 0)
                 {
-                    MessageBox.Show(window, Language.T("未找到支持的图片。打开文件夹时仅读取当前目录，不包含子文件夹。","No supported images found. Subfolders are excluded."), Language.T("科研图阅","Figure Viewer"), MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show(window, Language.T("未找到支持的图片。打开文件夹时仅读取当前目录，不包含子文件夹。","No supported images found. Subfolders are excluded."), "EPS Figure Studio", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
                 files = selected;
@@ -322,7 +323,7 @@ namespace EpsReader
             zoom = null; drawing = null; picture.Source = null;
             quality.ChangeFile(files[index]);
             filename.Text = Path.GetFileName(files[index]); filename.ToolTip = files[index];
-            window.Title = filename.Text + Language.T(" · 科研图阅"," · Figure Viewer");
+            window.Title = filename.Text + " · EPS Figure Studio";
             viewport.Visibility = Visibility.Hidden;
             viewport.ScrollToHome();
             ShowMessage(Language.T("正在打开图片…","Opening image…"), "");

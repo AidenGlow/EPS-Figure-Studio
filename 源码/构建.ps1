@@ -5,7 +5,7 @@ $refs = @('PresentationCore', 'PresentationFramework', 'WindowsBase') | ForEach-
     '/reference:' + (Join-Path $fx "WPF\$_.dll")
 }
 $root = Split-Path $PSScriptRoot
-$app = if ($OutputFile) { $OutputFile } else { Join-Path $root '科研图阅.exe' }
+$app = if ($OutputFile) { $OutputFile } else { Join-Path $root 'EPS Figure Studio.exe' }
 $tempDir = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('eps-reader-build-' + [guid]::NewGuid().ToString('N')))).FullName
 try {
     if (!$FiguresArchive) {
@@ -49,7 +49,7 @@ try {
             $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $entry.Value, $entry.Key, [IO.Compression.CompressionLevel]::Optimal)
         }
     } finally { $zip.Dispose() }
-    $exe = Join-Path $tempDir '科研图阅.exe'
+    $exe = Join-Path $tempDir 'EPS Figure Studio.exe'
     $icon = Join-Path $PSScriptRoot '阅读器.ico'
     $resources = @("/win32icon:$icon", "/resource:$icon,Reader.ico", "/resource:$archive,Runtime.zip")
     $resources += "/resource:${FiguresArchive},Figures.zip"

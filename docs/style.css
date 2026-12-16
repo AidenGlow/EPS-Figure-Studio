@@ -161,3 +161,11 @@ dd{margin:0}
  .guide table{font-size:13px}
  nav .git{display:none}
 }
+
+nav .brand{white-space:nowrap}
+@media(max-width:900px){nav{gap:14px}nav .hide{display:none}}
+@media(max-width:520px){
+  nav{flex-wrap:wrap;gap:6px 14px;height:auto;padding-block:10px}
+  nav .brand{flex-basis:100%;font-size:17px}
+  nav .git{margin-left:auto}
+}

@@ -1,5 +1,5 @@
 # PowerShell 7 (STA), Windows x64. Uses only generated files and the packaged application.
-param([string]$Application = (Join-Path (Split-Path $PSScriptRoot) '科研图阅.exe'))
+param([string]$Application = (Join-Path (Split-Path $PSScriptRoot) 'EPS Figure Studio.exe'))
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationCore,WindowsBase,System.Drawing
 $assembly = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $Application).Path)

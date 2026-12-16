@@ -1,8 +1,8 @@
-# 科研图阅 · 在线 EPS 阅读器与 Windows 科研图片转换工具
+# EPS Figure Studio · 在线 EPS 阅读器与 Windows 科研图片转换工具
 
-**v1.13.0**　桌面版和网页版更新了图片工作区，改善 Origin EMF 图形显示和多图切换。详见[使用说明](使用说明.md)。
+**v1.13.1**　科研图阅现已更名为 **EPS Figure Studio**。桌面版和网页版沿用原有设置与更新渠道。详见[使用说明](使用说明.md)。
 
-**[网页版 · 在线打开 EPS](https://aidenglow.github.io/EPS-Reader/app/)**　|　**[下载 v1.13.0 · Windows x64 EXE](https://github.com/AidenGlow/EPS-Reader/releases/latest/download/EPS-Reader-Windows-x64.exe)**　|　[Microsoft Store](https://apps.microsoft.com/detail/9NL3NT25GMFN)　|　[官网](https://aidenglow.github.io/EPS-Reader/)　|　[EPS 打开与转换教程](https://aidenglow.github.io/EPS-Reader/eps/)　|　[源码 ZIP](https://github.com/AidenGlow/EPS-Reader/archive/refs/tags/v1.13.0.zip)
+**[网页版 · 在线打开 EPS](https://aidenglow.github.io/EPS-Reader/app/)**　|　**[下载 v1.13.1 · Windows x64 EXE](https://github.com/AidenGlow/EPS-Reader/releases/latest/download/EPS-Figure-Studio-Windows-x64.exe)**　|　[Microsoft Store](https://apps.microsoft.com/detail/9NL3NT25GMFN)　|　[官网](https://aidenglow.github.io/EPS-Reader/)　|　[EPS 打开与转换教程](https://aidenglow.github.io/EPS-Reader/eps/)　|　[源码 ZIP](https://github.com/AidenGlow/EPS-Reader/archive/refs/tags/v1.13.1.zip)
 
 [English guide](https://aidenglow.github.io/EPS-Reader/en/) · [Open EPS online](https://aidenglow.github.io/EPS-Reader/app/#lang=en) · [PDF to TIFF & DPI calculator](https://aidenglow.github.io/EPS-Reader/en/#calculator)
 
@@ -35,19 +35,19 @@ Windows 与网页版统一了浮点灰度 TIFF 的预览亮度和无 ICC 的常�
 
 ## Windows 版
 
-科研图阅（EPS Reader）是一款支持中英文主界面的 Windows 桌面应用，可直接打开 **EPS、EPSF、EPSI**，批量将 EPS 转成 PNG、JPEG、TIFF、BMP、PDF 或 SVG。支持图片转 EPS、局部导出、标注测距和两版差异高亮。
+EPS Figure Studio 是一款支持中英文主界面的 Windows 桌面应用，可直接打开 **EPS、EPSF、EPSI**，批量将 EPS 转成 PNG、JPEG、TIFF、BMP、PDF 或 SVG。支持图片转 EPS、局部导出、标注测距和两版差异高亮。
 
 **支持打开和双向转换**　EPS / EPSF / EPSI · PDF · SVG · PNG · JPEG / JPG · TIFF / TIF · BMP · GIF · WebP · EMF · WMF
 
 **EPS 字体核对**　打开图片体检查看渲染时报告的字体替换。若数学符号或字形不符，在设置的「EPS 补充字体」中选择与原稿匹配、允许嵌入的可信 TTF 文件。一次最多 12 个，共 16 MiB。按字体内部名称匹配，再次选择会替换之前的选择。关闭程序或刷新网页后清空。嵌入位图、已转曲的公式和自定义编码可能需要在原绘图软件中修正。
 
-![科研图阅显示 EPS 频率响应图、标注测量、左侧缩略图和右侧图片体检](docs/assets/eps-viewer.png)
+![EPS Figure Studio 显示 EPS 频率响应图、左侧缩略图和右侧图片体检](docs/assets/eps-viewer.png)
 
 ## 下载与使用
 
-从 [GitHub 发布页](https://github.com/AidenGlow/EPS-Reader/releases/latest) 下载 EPS-Reader-Windows-x64.exe，双击后拖入 EPS 文件或文件夹，也可以点击「查看示例」。单文件程序内置 Ghostscript、文档组件和两个示例，无需另装 Python。
+从 [GitHub 发布页](https://github.com/AidenGlow/EPS-Reader/releases/latest) 下载 EPS-Figure-Studio-Windows-x64.exe，双击后拖入 EPS 文件或文件夹，也可以点击「查看示例」。单文件程序内置 Ghostscript、文档组件和两个示例，无需另装 Python。
 
-如需双击 .eps 文件直接打开，请将 EXE 放在固定目录，进入「设置 → 注册并选择格式」，再在 Windows 默认应用中选择科研图阅。
+如需双击 .eps 文件直接打开，请将 EXE 放在固定目录，进入「设置 → 注册并选择格式」，再在 Windows 默认应用中选择 EPS Figure Studio。
 
 ## 功能
 
@@ -73,7 +73,7 @@ Windows 与网页版统一了浮点灰度 TIFF 的预览亮度和无 ICC 的常�
 
 ## 从源码构建
 
-使用 Windows x64、.NET Framework 4.x 编译器、WPF、Microsoft Visual C++ x64 运行库和 PowerShell 7。文档组件使用 64 位 Python 3.10.9 构建。建议在独立 Python 环境下从仓库根目录运行以下命令，生成的 `科研图阅.exe` 位于仓库根目录。
+使用 Windows x64、.NET Framework 4.x 编译器、WPF、Microsoft Visual C++ x64 运行库和 PowerShell 7。文档组件使用 64 位 Python 3.10.9 构建。建议在独立 Python 环境下从仓库根目录运行以下命令，生成的 `EPS Figure Studio.exe` 位于仓库根目录。
 
 ```powershell
 python -m pip install PyMuPDF==1.27.2.2 PyInstaller==6.17.0 pyinstaller-hooks-contrib==2025.11

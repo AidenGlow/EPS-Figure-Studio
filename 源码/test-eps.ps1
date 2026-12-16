@@ -1,6 +1,6 @@
 ﻿# SPDX-License-Identifier: AGPL-3.0-only
 # Windows PowerShell 5.1 (WPF / .NET Framework), Node.js
-param([string]$Application=(Join-Path (Split-Path $PSScriptRoot) '科研图阅.exe'),[string]$LocalFile,[string]$SampleFolder)
+param([string]$Application=(Join-Path (Split-Path $PSScriptRoot) 'EPS Figure Studio.exe'),[string]$LocalFile,[string]$SampleFolder)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName PresentationCore,WindowsBase,System.Drawing
 $asm=[Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $Application).Path)

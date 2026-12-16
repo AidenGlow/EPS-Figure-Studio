@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
-<title>在线打开 EPS、PDF、SVG 与 TIFF 图片｜科研图阅网页版</title>
+<title>在线打开 EPS、PDF、SVG 与 TIFF 图片｜EPS Figure Studio 网页版</title>
 <meta name="description" content="免安装的在线 EPS 阅读器。打开 EPS、PDF、SVG 和 TIFF，放大公式、对比图片，批量转换为 PNG、PDF、JPG 或 TIFF。浏览器本地运行，无需上传。">
-<meta property="og:title" content="科研图阅网页版 · 在线打开 EPS、PDF、SVG 和 TIFF">
+<meta property="og:title" content="EPS Figure Studio 网页版 · 在线打开 EPS、PDF、SVG 和 TIFF">
 <meta property="og:description" content="在浏览器本地查看、标注、对比和转换科研图片，无需上传，支持离线运行。">
 <meta property="og:url" content="https://aidenglow.github.io/EPS-Reader/app/">
 <meta property="og:type" content="website">
@@ -16,7 +16,7 @@
 <script type="application/ld+json">{
   "@context":"https://schema.org",
   "@type":"WebApplication",
-  "name":"科研图阅网页版",
+  "name":"EPS Figure Studio",
   "alternateName":"EPS Reader Online",
   "url":"https://aidenglow.github.io/EPS-Reader/app/",
   "applicationCategory":"MultimediaApplication",
@@ -35,7 +35,7 @@
 </head>
 <body>
 <header>
-  <a class="brand" href="../"><img src="./icon-192.png" alt="" width="31" height="31">科研图阅</a><span class="tag">网页版</span>
+  <a class="brand" href="../"><img src="./icon-192.png" alt="" width="31" height="31">EPS Figure Studio</a><span class="tag">网页版</span>
   <div id="tasks" hidden role="group" aria-label="工作区">
     <button id="readMode" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3Z M12 6v15"/></svg>阅读</button>
     <button id="markMode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16 4l4 4L8 20l-5 1z M13 7l4 4"/></svg>标注</button>
@@ -165,7 +165,7 @@
   </aside>
 </main>
 <div class="notice" hidden role="status" id="notice"><span id="status"></span><button id="stop">取消</button></div>
-<footer><span>科研图阅 · 浏览器本地运行</span><a href="https://github.com/AidenGlow/EPS-Reader/tree/main/docs/app" target="_blank" rel="noopener">网页源码 ↗</a><a href="./LICENSE">AGPLv3</a><button class="plain" id="about">使用说明</button></footer>
+<footer><span>EPS Figure Studio · 浏览器本地运行</span><a href="https://github.com/AidenGlow/EPS-Reader/tree/main/docs/app" target="_blank" rel="noopener">网页源码 ↗</a><a href="./LICENSE">AGPLv3</a><button class="plain" id="about">使用说明</button></footer>
 <dialog id="preferences">
   <form method="dialog" class="row"><h2>工作台设置</h2><button>完成</button></form>
   <label>外观<select id="themeMode"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
@@ -174,7 +174,7 @@
   <p>自动刷新仅适用于授权关联的文件，普通打开可用刷新重新选择。</p>
   <label><input id="recursive" checked type="checkbox">读入子目录</label>
   <label>内存策略<select id="memory"><option value="auto">自动</option><option value="low">节省内存</option></select></label>
-  <label>EPS · v1.13.0<select id="epsMode">
+  <label>EPS · v1.13.1<select id="epsMode">
     <option value="standard">标准 · 保留文字</option>
     <option value="outline">公式转曲 · EPS 矢量导出</option>
     <option value="recover">兼容修复 · 重算图像边界</option>

@@ -40,6 +40,11 @@ Assert-Rejected {$parse.Invoke($null,@('{"tag_name":"v1.0.2/other"}'))}
 $a.digest='sha256:'+('0'*64)
 Assert-Rejected {$replace.Invoke($null,@($live,$part,$r))}
 $a.digest='sha256:'+$hash
+if($select.Invoke($null,@($r)).name -ne $a.name){throw 'Legacy asset selection failed'}
+$dual=$parse.Invoke($null,@('{"tag_name":"v1.0.2","assets":[{"name":"EPS-Reader-Windows-x64.exe","state":"uploaded"},{"name":"EPS-Figure-Studio-Windows-x64.exe","state":"uploaded"}]}'))
+foreach($asset in $dual.assets){$asset.size=$a.size;$asset.digest=$a.digest}
+if($select.Invoke($null,@($dual)).name -ne 'EPS-Figure-Studio-Windows-x64.exe'){throw 'Preferred asset selection failed'}
+$r=$dual
 foreach($bad in 'v1.0.0','v1.0.1','v1.0.3'){
  $r.tag_name=$bad
  Assert-Rejected {$replace.Invoke($null,@($live,$part,$r))}

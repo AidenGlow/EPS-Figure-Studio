@@ -94,7 +94,7 @@ namespace EpsReader
             checkerboard = El<Canvas>("PreviewCanvas").Background;
             string pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
             if (string.IsNullOrEmpty(pictures)) pictures = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            folder.Text = Path.Combine(pictures, "科研图阅转换");
+            folder.Text = Path.Combine(pictures, "EPS Figure Studio 转换");
             mode.SelectionChanged += delegate { Configure(); };
             dpi.SelectionChanged += delegate {
                 if (!changing && dpi.SelectedItem != null) { DpiOptions.Remember(DpiKey, DpiOptions.Value(dpi)); Preview(); }

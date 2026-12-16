@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="科研图阅 1.13.0" Icon="{DynamicResource ReaderIcon}" Width="1190" Height="778" MinWidth="820" MinHeight="470"
+        Title="EPS Figure Studio 1.13.1" Icon="{DynamicResource ReaderIcon}" Width="1190" Height="778" MinWidth="820" MinHeight="470"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasTone}"
         FontFamily="Segoe UI Variable, Microsoft YaHei UI, Segoe UI" FontSize="14" Foreground="{DynamicResource Ink}"
         UseLayoutRounding="True" AllowDrop="True">
@@ -8,7 +8,7 @@
       <StackPanel DockPanel.Dock="Top" x:Name="Header" Background="{DynamicResource Paper}">
         <DockPanel Margin="12,6,10,4" LastChildFill="False">
           <Image Source="{DynamicResource ReaderIcon}" Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality"/>
-          <TextBlock Text="科研图阅" FontSize="17" Margin="7,0,12,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock x:Name="BrandLabel" Text="EPS Figure Studio" FontSize="17" Margin="7,0,12,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
           <Button x:Name="Open" Style="{DynamicResource PrimaryAction}" ToolTip="打开科研图片（Ctrl+O） · EPS / PDF / SVG / PNG / JPEG / TIFF / BMP / GIF / WebP / EMF / WMF" AutomationProperties.Name="打开文件">
             <StackPanel Orientation="Horizontal">
               <Path Data="M3,1 H10 L14,5 V16 H3 Z M10,1 V5 H14 M6,9 H11 M6,12 H10" Width="17" Height="17" VerticalAlignment="Center" Stroke="{DynamicResource OnAccent}" StrokeLineJoin="Round" StrokeThickness="1.4" Margin="0,0,7,0"/>

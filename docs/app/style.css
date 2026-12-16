@@ -335,3 +335,9 @@ body:has(#work:not([hidden])) footer button{padding:2px 6px}
 #work #audit #locateFont{margin:0}
 #work #report h3{margin-block:6px}
 #work #exportPanel:focus-within{border-color:var(--accent)}
+
+@media(max-width:520px){
+  header{flex-wrap:wrap}
+  header .tag{display:none}
+  header .brand,body:has(#work:not([hidden])) header .brand{font-size:14px;gap:4px}
+}

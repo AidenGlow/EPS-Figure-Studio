@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Use only with your own build. Run under PowerShell 7 on Windows x64.
-param([string]$Application = (Join-Path (Split-Path $PSScriptRoot) '科研图阅.exe'))
+param([string]$Application = (Join-Path (Split-Path $PSScriptRoot) 'EPS Figure Studio.exe'))
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $assembly = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $Application).Path)

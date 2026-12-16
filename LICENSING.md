@@ -1,10 +1,10 @@
-# 科研图阅 · 软件授权范围
+# EPS Figure Studio · 软件授权范围
 
 Copyright (C) 2026 AidenGlow
 
-自 2026 年 12 月 13 日起，AidenGlow 将下列由其拥有著作权的科研图阅材料按 GNU Affero General Public License 第 3 版（仅第 3 版，SPDX 标识 AGPL-3.0-only）授权给所有接收者。完整条款见仓库根目录的 [LICENSE](LICENSE)。
+自 2026 年 12 月 13 日起，AidenGlow 将下列由其拥有著作权的 EPS Figure Studio（原名“科研图阅”）材料按 GNU Affero General Public License 第 3 版（仅第 3 版，SPDX 标识 AGPL-3.0-only）授权给所有接收者。完整条款见仓库根目录的 [LICENSE](LICENSE)。
 
-本授权覆盖科研图阅桌面应用及网页工作台，包括下列材料在当前版本与此前已发布版本中的对应部分。提交记录保留各次发布时的原始内容，本声明同样适用于其中的自有材料。
+本授权覆盖 EPS Figure Studio 桌面应用及网页工作台，包括下列材料在当前版本与此前已发布版本中的对应部分。提交记录保留各次发布时的原始内容，本声明同样适用于其中的自有材料。
 
 - 桌面端 C#、XAML、Python 文档组件、构建与测试脚本及相应程序。现行目录为 `源码/`。
 - 网页工作台 `docs/app/` 的自有代码、界面、离线脚本和构建工具。

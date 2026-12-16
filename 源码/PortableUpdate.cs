@@ -21,7 +21,8 @@ namespace EpsReader
     internal static class PortableUpdate
     {
         const string Api = "https://api.github.com/repos/AidenGlow/EPS-Reader/releases/latest";
-        const string Asset = "EPS-Reader-Windows-x64.exe";
+        const string Asset = "EPS-Figure-Studio-Windows-x64.exe";
+        const string LegacyAsset = "EPS-Reader-Windows-x64.exe";
         const string Releases = "https://github.com/AidenGlow/EPS-Reader/releases";
         const string StoreLink = "ms-windows-store://pdp/?productid=9NL3NT25GMFN";
         const int Limit = 256*1024*1024;
@@ -64,7 +65,9 @@ namespace EpsReader
             return r;
         }
         static AssetInfo Select(Release r){
-            var a=(r.assets??new AssetInfo[0]).SingleOrDefault(x=>x.name==Asset && x.state=="uploaded");
+            var files=r.assets??new AssetInfo[0];
+            var a=files.SingleOrDefault(x=>x.name==Asset && x.state=="uploaded")
+                ?? files.SingleOrDefault(x=>x.name==LegacyAsset && x.state=="uploaded");
             if(a==null || a.size<=0 || a.size>Limit ||
                !Regex.IsMatch(a.digest??"","^sha256:[0-9a-fA-F]{64}$"))throw new InvalidDataException();
             return a;
@@ -129,7 +132,7 @@ namespace EpsReader
         }
         static async Task Download(HttpClient client,Release r,string path,CancellationToken token){
             var a=Select(r);
-            var url=new Uri(Releases+"/download/"+r.tag_name+"/"+Asset);
+            var url=new Uri(Releases+"/download/"+r.tag_name+"/"+a.name);
             token.ThrowIfCancellationRequested();
             using(var dest=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.Delete,65536,true)){
                 for(int attempt=0;;attempt++){
@@ -225,7 +228,7 @@ namespace EpsReader
                     Replace(Exe,stage,found);
                 }
             }catch(Exception){
-                MessageBox.Show(T("未能安装更新。请关闭其他窗口，确认程序目录可写后重试。","Update could not be installed. Close other copies and check folder permissions."),T("科研图阅","Figure Viewer"));
+                MessageBox.Show(T("未能安装更新。请关闭其他窗口，确认程序目录可写后重试。","Update could not be installed. Close other copies and check folder permissions."),"EPS Figure Studio");
             }finally{Clean(stage);}
         }
         public static void Bind(Window window){

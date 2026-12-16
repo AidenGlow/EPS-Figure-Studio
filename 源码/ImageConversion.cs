@@ -101,7 +101,7 @@ namespace EpsReader
                 int width = bitmap.PixelWidth, height = bitmap.PixelHeight;
                 var inv = CultureInfo.InvariantCulture;
                 string size = wp.ToString("0.########", inv) + " " + hp.ToString("0.########", inv);
-                Ascii(output, "%!PS-Adobe-3.0 EPSF-3.0\n%%Creator: SciView\n%%BoundingBox: 0 0 " +
+                Ascii(output, "%!PS-Adobe-3.0 EPSF-3.0\n%%Creator: EPS Figure Studio\n%%BoundingBox: 0 0 " +
                       Math.Ceiling(wp).ToString(inv) + " " + Math.Ceiling(hp).ToString(inv) +
                       "\n%%HiResBoundingBox: 0 0 " + size + "\n%%LanguageLevel: 3\n%%DocumentData: Clean7Bit\n%%Pages: 1\n%%EndComments\n");
                 Ascii(output, string.Format(inv, "gsave\n{0:0.########} dup translate\n{1:0.########} {2:0.########} scale\n/DeviceRGB setcolorspace\n", pad, wp - 2 * pad, hp - 2 * pad) +

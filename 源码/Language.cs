@@ -109,13 +109,13 @@ VC++ 运行库 ↗|VC++ runtime ↗
 阅读|Read
 导出|Export
 专注|Focus
-开源许可 · 科研图阅|Licenses · Figure Viewer
+开源许可 · EPS Figure Studio|Licenses · EPS Figure Studio
 默认打开方式|Default apps
-为当前用户注册科研图阅，再到 Windows 默认应用中按格式选择。不会自动更改默认程序。移动 EXE 后请重新注册。|Register for this user, then choose formats in Windows. Register again after moving the EXE.
+为当前用户注册 EPS Figure Studio，再到 Windows 默认应用中按格式选择。不会自动更改默认程序。移动 EXE 后请重新注册。|Register for this user, then choose formats in Windows. Register again after moving the EXE.
 注册并选择格式|Register formats
 打开默认应用 ↗|Default apps ↗
-设置 · 科研图阅|Settings · Figure Viewer
-批量转换 · 科研图阅|Batch conversion · Figure Viewer
+设置 · EPS Figure Studio|Settings · EPS Figure Studio
+批量转换 · EPS Figure Studio|Batch conversion · EPS Figure Studio
 文件格式|File
 物理尺寸|Size
 图像构成|Content
@@ -154,8 +154,6 @@ EPS 字体替换|EPS font substitutions
 定位最小字号|Find smallest
 高亮风险|Highlight
 已停靠在右侧|Docked right
-科研图阅 1.13.0|Figure Viewer 1.13.0
-科研图阅|Figure Viewer
 打开科研图片（Ctrl+O） · EPS / PDF / SVG / PNG / JPEG / TIFF / BMP / GIF / WebP / EMF / WMF|Open figures (Ctrl+O) · EPS / PDF / SVG / PNG / JPEG / TIFF / BMP / GIF / WebP / EMF / WMF
 浏览文件夹内的图片（Ctrl+Shift+O）|Browse a folder (Ctrl+Shift+O)
 设置|Settings
