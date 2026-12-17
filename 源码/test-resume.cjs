@@ -81,7 +81,10 @@ async function run(){
       return !!r?.active&&!r.waiting&&(await caches.keys()).some(k=>k.endsWith(':upgrade-test'))
     })
     await ctx.setOffline(true)
+    // Old bookmarks can contain both referral parameters and a language fragment.
+    await next.evaluate(()=>history.replaceState(null,'','?ref=store#lang=en'))
     await next.reload()
+    assert.equal(new URL(next.url()).hash,'#lang=en')
     await next.click('#sample')
     await next.waitForFunction(()=>!document.getElementById('paper').hidden&&document.getElementById('stop').hidden)
     console.log('PASS new PWA cache activated on reopen, offline rendering')

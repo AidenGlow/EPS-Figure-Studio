@@ -14,7 +14,8 @@ function Assert-Rejected([scriptblock]$attempt) {
  throw 'Unsafe update accepted'
 }
 if($Online){
- $json=(Invoke-WebRequest -UseBasicParsing 'https://api.github.com/repos/AidenGlow/EPS-Reader/releases/latest').Content
+ $api=$type.GetField('Api',$flags).GetRawConstantValue()
+ $json=(Invoke-WebRequest -UseBasicParsing $api -MaximumRedirection 0).Content
  $r=$parse.Invoke($null,@($json))
  $a=$select.Invoke($null,@($r))
  "PASS metadata $($r.tag_name) $($a.name) $($a.size)"

@@ -6,7 +6,7 @@ $refs = @('PresentationCore', 'PresentationFramework', 'WindowsBase') | ForEach-
 }
 $root = Split-Path $PSScriptRoot
 $app = if ($OutputFile) { $OutputFile } else { Join-Path $root 'EPS Figure Studio.exe' }
-$tempDir = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('eps-reader-build-' + [guid]::NewGuid().ToString('N')))).FullName
+$tempDir = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('eps-figure-studio-build-' + [guid]::NewGuid().ToString('N')))).FullName
 try {
     if (!$FiguresArchive) {
         & python -c 'import sys, importlib.metadata as m; sys.exit(0 if sys.version_info[:3]==(3,10,9) and m.version("PyInstaller")=="6.17.0" and m.version("PyMuPDF")=="1.27.2.2" else 1)'
@@ -62,7 +62,7 @@ try {
     Write-Output $app
 } finally {
     $parent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
-    if ([IO.Path]::GetDirectoryName($tempDir) -eq $parent -and [IO.Path]::GetFileName($tempDir) -match '^eps-reader-build-[0-9a-f]{32}$') {
+    if ([IO.Path]::GetDirectoryName($tempDir) -eq $parent -and [IO.Path]::GetFileName($tempDir) -match '^eps-figure-studio-build-[0-9a-f]{32}$') {
         Remove-Item -LiteralPath $tempDir -Recurse -Force
     }
 }

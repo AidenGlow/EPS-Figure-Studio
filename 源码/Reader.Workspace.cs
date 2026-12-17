@@ -126,7 +126,7 @@ namespace EpsReader
             drawing = null; picture.Source = null; viewport.Visibility = Visibility.Hidden;
             filename.Text = status.Text = ""; filename.ToolTip = null;
             PreviewCache.Clear();
-            window.Title = Language.Label("EPS Figure Studio 1.13.1");
+            window.Title = Language.Label("EPS Figure Studio 1.13.2");
             PaintTabs(); UpdateControls();
             ShowMessage(Language.T("将图片或文件夹拖到这里","Drop images or a folder here"), Language.Label("打开文件夹后，使用 ← 和 → 浏览图片"));
             sample.Visibility = Visibility.Visible;

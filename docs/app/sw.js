@@ -32,6 +32,7 @@ self.addEventListener('fetch',event=>{
   if(path.origin!==location.origin)return
   if(path.pathname===new URL(scope).pathname)path.pathname+='index.html'
   path.search=''
+  path.hash=''
   if(!allowed.has(path.href))return
   event.respondWith(caches.open(key).then(async cache=>(await cache.match(path.href))||fetch(event.request)))
 })

@@ -1,16 +1,16 @@
 # EPS Figure Studio · 在线 EPS 阅读器与 Windows 科研图片转换工具
 
-**v1.13.1**　科研图阅现已更名为 **EPS Figure Studio**。桌面版和网页版沿用原有设置与更新渠道。详见[使用说明](使用说明.md)。
+**v1.13.2**　官网和源码仓库已迁至 **EPS-Figure-Studio**。旧版 Windows 应用可以通过原更新入口升级，已安装的离线应用可继续使用。详见[使用说明](使用说明.md)。
 
-**[网页版 · 在线打开 EPS](https://aidenglow.github.io/EPS-Reader/app/)**　|　**[下载 v1.13.1 · Windows x64 EXE](https://github.com/AidenGlow/EPS-Reader/releases/latest/download/EPS-Figure-Studio-Windows-x64.exe)**　|　[Microsoft Store](https://apps.microsoft.com/detail/9NL3NT25GMFN)　|　[官网](https://aidenglow.github.io/EPS-Reader/)　|　[EPS 打开与转换教程](https://aidenglow.github.io/EPS-Reader/eps/)　|　[源码 ZIP](https://github.com/AidenGlow/EPS-Reader/archive/refs/tags/v1.13.1.zip)
+**[网页版 · 在线打开 EPS](https://aidenglow.github.io/EPS-Figure-Studio/app/)**　|　**[下载 v1.13.2 · Windows x64 EXE](https://github.com/AidenGlow/EPS-Figure-Studio/releases/latest/download/EPS-Figure-Studio-Windows-x64.exe)**　|　[Microsoft Store](https://apps.microsoft.com/detail/9NL3NT25GMFN)　|　[官网](https://aidenglow.github.io/EPS-Figure-Studio/)　|　[EPS 打开与转换教程](https://aidenglow.github.io/EPS-Figure-Studio/eps/)　|　[源码 ZIP](https://github.com/AidenGlow/EPS-Figure-Studio/archive/refs/tags/v1.13.2.zip)
 
-[English guide](https://aidenglow.github.io/EPS-Reader/en/) · [Open EPS online](https://aidenglow.github.io/EPS-Reader/app/#lang=en) · [PDF to TIFF & DPI calculator](https://aidenglow.github.io/EPS-Reader/en/#calculator)
+[English guide](https://aidenglow.github.io/EPS-Figure-Studio/en/) · [Open EPS online](https://aidenglow.github.io/EPS-Figure-Studio/app/#lang=en) · [PDF to TIFF & DPI calculator](https://aidenglow.github.io/EPS-Figure-Studio/en/#calculator)
 
 Open EPS, PDF, SVG and TIFF files locally in your browser. Compare figures and convert EPS to PNG, PDF or SVG without uploading files. The web app works offline after the first download.
 
-**常用工具**　[EPS 转 PNG](https://aidenglow.github.io/EPS-Reader/app/#format=png) · [EPS 转 PDF](https://aidenglow.github.io/EPS-Reader/app/#format=pdf) · [PDF 转 TIFF 和投稿尺寸计算器](https://aidenglow.github.io/EPS-Reader/pdf-to-tiff/)
+**常用工具**　[EPS 转 PNG](https://aidenglow.github.io/EPS-Figure-Studio/app/#format=png) · [EPS 转 PDF](https://aidenglow.github.io/EPS-Figure-Studio/app/#format=pdf) · [PDF 转 TIFF 和投稿尺寸计算器](https://aidenglow.github.io/EPS-Figure-Studio/pdf-to-tiff/)
 
-[网页版](https://aidenglow.github.io/EPS-Reader/app/) 支持 PWA 离线运行、科研图片投稿检查、多图拼版、PDF 拆分、矢量转换和批量处理，文件不会上传。首次访问请等待离线资源就绪。[网页说明与限制](docs/app/README.md) · [离线回归测试](源码/test-offline.cjs)。
+[网页版](https://aidenglow.github.io/EPS-Figure-Studio/app/) 支持 PWA 离线运行、科研图片投稿检查、多图拼版、PDF 拆分、矢量转换和批量处理，文件不会上传。首次访问请等待离线资源就绪。[网页说明与限制](docs/app/README.md) · [离线回归测试](源码/test-offline.cjs)。
 ## 开源许可与对应源码
 
 © 2026 AidenGlow。桌面版和网页工作台的自有软件、构建脚本、应用图标和随附示例按 [GNU AGPL 第 3 版](LICENSE)（AGPL-3.0-only）提供，可依条款修改和再分发，不提供担保。授权涵盖此前已发布版本的自有材料。其他官网页面、第三方组件和用户科研图片不在此授权范围内。
@@ -45,7 +45,7 @@ EPS Figure Studio 是一款支持中英文主界面的 Windows 桌面应用，�
 
 ## 下载与使用
 
-从 [GitHub 发布页](https://github.com/AidenGlow/EPS-Reader/releases/latest) 下载 EPS-Figure-Studio-Windows-x64.exe，双击后拖入 EPS 文件或文件夹，也可以点击「查看示例」。单文件程序内置 Ghostscript、文档组件和两个示例，无需另装 Python。
+从 [GitHub 发布页](https://github.com/AidenGlow/EPS-Figure-Studio/releases/latest) 下载 EPS-Figure-Studio-Windows-x64.exe，双击后拖入 EPS 文件或文件夹，也可以点击「查看示例」。单文件程序内置 Ghostscript、文档组件和两个示例，无需另装 Python。
 
 如需双击 .eps 文件直接打开，请将 EXE 放在固定目录，进入「设置 → 注册并选择格式」，再在 Windows 默认应用中选择 EPS Figure Studio。
 
@@ -67,7 +67,7 @@ EPS Figure Studio 是一款支持中英文主界面的 Windows 桌面应用，�
 - **图片体检**　报告默认停靠在右侧，支持调整宽度、换边、收起和浮动。切换图片或刷新文件后自动更新。可查看尺寸、白边和色彩，检查文档中的字号、描边、字体资源及位图覆盖率，估算位图按 85 和 180 mm 排版的有效 DPI。
 - **复制与局部导出**　通过八个控制点和方向键调整选区。可复制图片或导出为以上任一种格式。导出 PDF 时尽量保留文档中的文字和路径，位图按原像素嵌入。
 - **两版对比**　跨格式叠加，调节透明度，逐处查看变化。可将整张高亮差异图保存为 PNG。
-- **批量转换**　「多格式转换」可在 15 个扩展名间双向转换。[点击官网的格式图查看各方向](https://aidenglow.github.io/EPS-Reader/#conversion)。EMF、WMF 输出内嵌位图，GIF 与 WebP 输出静态图，EPSI 含单色预览。SVG 保留可转换的矢量路径，文字转轮廓，位图按原像素嵌入。可设置栏宽、裁白边、加留白、保留目录结构及仅重试失败项。
+- **批量转换**　「多格式转换」可在 15 个扩展名间双向转换。[点击官网的格式图查看各方向](https://aidenglow.github.io/EPS-Figure-Studio/#conversion)。EMF、WMF 输出内嵌位图，GIF 与 WebP 输出静态图，EPSI 含单色预览。SVG 保留可转换的矢量路径，文字转轮廓，位图按原像素嵌入。可设置栏宽、裁白边、加留白、保留目录结构及仅重试失败项。
 
 运行环境为 64 位 Windows 10 或 11。快捷键、支持的格式和 DPI 设置见[使用说明](使用说明.md)。
 
@@ -87,7 +87,7 @@ python -m pip install PyMuPDF==1.27.2.2 PyInstaller==6.17.0 pyinstaller-hooks-co
 
 ## 随附组件
 
-Windows 程序的源码与构建脚本按版本保存在 [Git 标签](https://github.com/AidenGlow/EPS-Reader/tags)中。请按所用版本下载源码 ZIP，查看其中的 `源码/构建.ps1` 与 `源码/构建文档组件.ps1`。下面列出 Windows 版的组件版本和取源入口。[网页工具的依赖和构建说明](docs/app/README.md#第三方组件与对应源码)单独列出。
+Windows 程序的源码与构建脚本按版本保存在 [Git 标签](https://github.com/AidenGlow/EPS-Figure-Studio/tags)中。请按所用版本下载源码 ZIP，查看其中的 `源码/构建.ps1` 与 `源码/构建文档组件.ps1`。下面列出 Windows 版的组件版本和取源入口。[网页工具的依赖和构建说明](docs/app/README.md#第三方组件与对应源码)单独列出。
 
 - Ghostscript 10.08.0 提供 EPS 渲染与转换。[AGPL v3 许可证](Ghostscript/AGPL-3.0.txt) · [对应版本源码](https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10080/ghostscript-10.08.0.tar.xz)
 - [PyMuPDF 1.27.2.2](https://pypi.org/project/PyMuPDF/1.27.2.2/) 与 MuPDF 1.27.2 处理 PDF、静态 SVG 和文档检查。[AGPL v3 许可证](Ghostscript/AGPL-3.0.txt) · [PyMuPDF 1.27.2.2 源码](https://files.pythonhosted.org/packages/f1/32/f6b645c51d79a188a4844140c5dabca7b487ad56c4be69c4bc782d0d11a9/pymupdf-1.27.2.2.tar.gz) · [MuPDF 1.27.2 源码](https://mupdf.com/downloads/archive/mupdf-1.27.2-source.tar.gz)

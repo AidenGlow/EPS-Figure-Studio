@@ -98,7 +98,7 @@ namespace EpsReader
                 catch (Exception ex) { update.Text = ex.Message; }
             };
             ((Button)dialog.FindName("OpenSource")).Click += delegate {
-                try { Launch("https://github.com/AidenGlow/EPS-Reader/tree/v" + Current.ToString(3)); }
+                try { Launch("https://github.com/AidenGlow/EPS-Figure-Studio/tree/v" + Current.ToString(3)); }
                 catch (Exception ex) { update.Text = ex.Message; }
             };
             ((Button)dialog.FindName("RuntimeLink")).Click += delegate {

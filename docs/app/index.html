@@ -9,16 +9,16 @@
 <meta name="description" content="免安装的在线 EPS 阅读器。打开 EPS、PDF、SVG 和 TIFF，放大公式、对比图片，批量转换为 PNG、PDF、JPG 或 TIFF。浏览器本地运行，无需上传。">
 <meta property="og:title" content="EPS Figure Studio 网页版 · 在线打开 EPS、PDF、SVG 和 TIFF">
 <meta property="og:description" content="在浏览器本地查看、标注、对比和转换科研图片，无需上传，支持离线运行。">
-<meta property="og:url" content="https://aidenglow.github.io/EPS-Reader/app/">
+<meta property="og:url" content="https://aidenglow.github.io/EPS-Figure-Studio/app/">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://aidenglow.github.io/EPS-Reader/app/icon-512.png">
+<meta property="og:image" content="https://aidenglow.github.io/EPS-Figure-Studio/app/icon-512.png">
 <meta name="twitter:card" content="summary">
 <script type="application/ld+json">{
   "@context":"https://schema.org",
   "@type":"WebApplication",
   "name":"EPS Figure Studio",
   "alternateName":"EPS Reader Online",
-  "url":"https://aidenglow.github.io/EPS-Reader/app/",
+  "url":"https://aidenglow.github.io/EPS-Figure-Studio/app/",
   "applicationCategory":"MultimediaApplication",
   "operatingSystem":"Any",
   "browserRequirements":"JavaScript, WebAssembly",
@@ -28,7 +28,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#115fdb">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="canonical" href="https://aidenglow.github.io/EPS-Reader/app/">
+<link rel="canonical" href="https://aidenglow.github.io/EPS-Figure-Studio/app/">
 <link rel="icon" href="./icon-192.png">
 <link rel="stylesheet" href="./style.css">
 <script type="module" src="./app.js"></script>
@@ -165,7 +165,7 @@
   </aside>
 </main>
 <div class="notice" hidden role="status" id="notice"><span id="status"></span><button id="stop">取消</button></div>
-<footer><span>EPS Figure Studio · 浏览器本地运行</span><a href="https://github.com/AidenGlow/EPS-Reader/tree/main/docs/app" target="_blank" rel="noopener">网页源码 ↗</a><a href="./LICENSE">AGPLv3</a><button class="plain" id="about">使用说明</button></footer>
+<footer><span>EPS Figure Studio · 浏览器本地运行</span><a href="https://github.com/AidenGlow/EPS-Figure-Studio/tree/main/docs/app" target="_blank" rel="noopener">网页源码 ↗</a><a href="./LICENSE">AGPLv3</a><button class="plain" id="about">使用说明</button></footer>
 <dialog id="preferences">
   <form method="dialog" class="row"><h2>工作台设置</h2><button>完成</button></form>
   <label>外观<select id="themeMode"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
@@ -174,7 +174,7 @@
   <p>自动刷新仅适用于授权关联的文件，普通打开可用刷新重新选择。</p>
   <label><input id="recursive" checked type="checkbox">读入子目录</label>
   <label>内存策略<select id="memory"><option value="auto">自动</option><option value="low">节省内存</option></select></label>
-  <label>EPS · v1.13.1<select id="epsMode">
+  <label>EPS · v1.13.2<select id="epsMode">
     <option value="standard">标准 · 保留文字</option>
     <option value="outline">公式转曲 · EPS 矢量导出</option>
     <option value="recover">兼容修复 · 重算图像边界</option>
@@ -211,7 +211,7 @@
   <p>PDF 可以翻页，TIFF 和动图取首帧。画布编辑输出为 8 位，JPEG 有损，GIF 限 256 色。字体替代、透明度和色彩可能影响结果。复杂图元和超大图片请用 Windows 版。</p>
   <p>最多 40 个文件。EPS 上限 96 MiB，其他格式或节省内存模式为 50 MiB。常规栅格导出上限 2400 万像素。简单 PNG / TIFF 分带导出可达 4800 万像素，直接写入可达 1.2 亿像素，单边上限 16384。大图的矢量边缘抗锯齿可能略有差异，ZIP 内容合计上限 100 MiB。预览根据设备限制像素，实际 DPI 见体检栏。PDF、EPS 的矢量裁切可能保留框外对象，请勿用于遮盖敏感内容。</p>
   <p>Ctrl + O 打开，Ctrl + S 保存，Ctrl + C 复制，Ctrl + Z 撤销，Ctrl + 0 适应。Shift 临时放大。方向键微调选区，按住 Shift 每次移动 10 像素。Page Up / Down 翻图。</p>
-  <p>© 2026 AidenGlow。可按 AGPLv3 修改和再分发，不提供担保。<a href="https://github.com/AidenGlow/EPS-Reader/tree/main/docs/app" target="_blank" rel="noopener">完整源码、依赖及许可 ↗</a> · <a href="./LICENSE">AGPLv3</a></p>
+  <p>© 2026 AidenGlow。可按 AGPLv3 修改和再分发，不提供担保。<a href="https://github.com/AidenGlow/EPS-Figure-Studio/tree/main/docs/app" target="_blank" rel="noopener">完整源码、依赖及许可 ↗</a> · <a href="./LICENSE">AGPLv3</a></p>
 </dialog>
 </body>
 </html>

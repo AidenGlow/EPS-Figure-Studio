@@ -2,10 +2,10 @@
 
 本程序的自有软件按 AGPL-3.0-only 发布。第三方组件保留上游的著作权及许可。应用范围见 LICENSING.md。Windows 版和网页工作台使用不同的渲染组件版本。
 
-## Windows v1.13.1
+## Windows v1.13.2
 
 程序源码和构建脚本
-https://github.com/AidenGlow/EPS-Reader/archive/refs/tags/v1.13.1.zip
+https://github.com/AidenGlow/EPS-Figure-Studio/archive/refs/tags/v1.13.2.zip
 
 在 Windows 上按 README.md 的构建步骤操作。源码中的 源码/构建.ps1 打包桌面端，源码/构建文档组件.ps1 使用 PyInstaller 打包 源码/figure_tools.py。上游源码、构建配置与许可入口如下。
 
@@ -41,7 +41,7 @@ https://github.com/pyinstaller/pyinstaller/tree/v6.17.0
 
 ### 运行环境
 
-Windows 10/11 x64、.NET Framework 和 Microsoft Visual C++ x64 运行库由使用者系统提供。v1.13.1 不捆绑微软运行库。需要时可在微软官方网站安装。
+Windows 10/11 x64、.NET Framework 和 Microsoft Visual C++ x64 运行库由使用者系统提供。v1.13.2 不捆绑微软运行库。需要时可在微软官方网站安装。
 https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist
 
 ## v1.4.0 至 v1.6.1 的历史分发补充说明
@@ -51,9 +51,9 @@ https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist
 This product includes software developed by the OpenSSL Project for use in the OpenSSL Toolkit. This product includes cryptographic software written by Eric Young (eay@cryptsoft.com). This product includes software written by Tim Hudson (tjh@cryptsoft.com).
 
 旧包曾含微软运行库文件，相关权利归原权利人。本声明不对第三方文件另行授权。此前版本的自有材料授权见 LICENSING.md，源码按版本在以下页面获取。
-https://github.com/AidenGlow/EPS-Reader/blob/main/LICENSING.md#源码获取
+https://github.com/AidenGlow/EPS-Figure-Studio/blob/main/LICENSING.md#源码获取
 
 ## 网页工作台
 
 网页工作台的 JavaScript 源码、对应 WebAssembly 源码、构建脚本与依赖许可见
-https://github.com/AidenGlow/EPS-Reader/tree/main/docs/app
+https://github.com/AidenGlow/EPS-Figure-Studio/tree/main/docs/app

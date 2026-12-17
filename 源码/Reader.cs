@@ -19,7 +19,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 
 [assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.13.1.0")]
+[assembly: AssemblyFileVersion("1.13.2.0")]
 [assembly: AssemblyCopyright("Copyright © 2026 AidenGlow · AGPL-3.0-only")]
 [assembly: AssemblyProduct("EPS Figure Studio")]
 [assembly: AssemblyTitle("EPS Figure Studio")]

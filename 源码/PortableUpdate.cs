@@ -20,10 +20,10 @@ namespace EpsReader
     // Opt-in portable channel. All state changes run on the WPF dispatcher.
     internal static class PortableUpdate
     {
-        const string Api = "https://api.github.com/repos/AidenGlow/EPS-Reader/releases/latest";
+        const string Api = "https://api.github.com/repos/AidenGlow/EPS-Figure-Studio/releases/latest";
         const string Asset = "EPS-Figure-Studio-Windows-x64.exe";
         const string LegacyAsset = "EPS-Reader-Windows-x64.exe";
-        const string Releases = "https://github.com/AidenGlow/EPS-Reader/releases";
+        const string Releases = "https://github.com/AidenGlow/EPS-Figure-Studio/releases";
         const string StoreLink = "ms-windows-store://pdp/?productid=9NL3NT25GMFN";
         const int Limit = 256*1024*1024;
         static readonly string Exe=Assembly.GetExecutingAssembly().Location;
