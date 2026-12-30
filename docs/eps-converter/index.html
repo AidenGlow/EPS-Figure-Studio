@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EPS 在线转换器｜EPS 转 PNG、PDF、SVG、JPG、TIFF | EPS Figure Studio</title>
+<meta name="description" content="在浏览器本地转换 EPS，无需上传或注册。下载同一张图的 EPS、PNG、PDF 和 SVG 样例，放大比较线条，再按用途选择导出格式和 DPI。">
+<link rel="canonical" href="https://aidenglow.github.io/EPS-Figure-Studio/eps-converter/">
+<link rel="alternate" hreflang="zh-CN" href="https://aidenglow.github.io/EPS-Figure-Studio/eps-converter/">
+<link rel="alternate" hreflang="en" href="https://aidenglow.github.io/EPS-Figure-Studio/en/eps-converter/">
+<link rel="alternate" hreflang="x-default" href="https://aidenglow.github.io/EPS-Figure-Studio/en/eps-converter/">
+<link rel="icon" href="../assets/icon.png">
+<link rel="stylesheet" href="../style.css?v=convert-1">
+<meta property="og:type" content="website">
+<meta property="og:title" content="EPS 在线转换器｜EPS 转 PNG、PDF、SVG、JPG、TIFF">
+<meta property="og:description" content="在浏览器本地转换 EPS，无需上传或注册。下载同一张图的 EPS、PNG、PDF 和 SVG 样例，放大比较线条，再按用途选择导出格式和 DPI。">
+<meta property="og:url" content="https://aidenglow.github.io/EPS-Figure-Studio/eps-converter/">
+<meta property="og:image" content="https://aidenglow.github.io/EPS-Figure-Studio/assets/response.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "url": "https://aidenglow.github.io/EPS-Figure-Studio/eps-converter/",
+  "name": "EPS 在线转换器｜EPS 转 PNG、PDF、SVG、JPG、TIFF",
+  "description": "在浏览器本地转换 EPS，无需上传或注册。下载同一张图的 EPS、PNG、PDF 和 SVG 样例，放大比较线条，再按用途选择导出格式和 DPI。",
+  "inLanguage": "zh-CN",
+  "image": "https://aidenglow.github.io/EPS-Figure-Studio/assets/response.png",
+  "isPartOf": {
+    "@type": "WebSite",
+    "url": "https://aidenglow.github.io/EPS-Figure-Studio/",
+    "name": "EPS Figure Studio"
+  }
+}</script>
+<script defer src="../compare.js"></script>
+</head>
+<body>
+<header><nav class="wrap">
+<a class="brand" href="../"><img src="../assets/icon.png" width="34" height="34" alt="">EPS Figure Studio</a>
+<a href="../en/eps-converter/" lang="en">English</a>
+<a class="git" href="https://apps.microsoft.com/detail/9NL3NT25GMFN">Microsoft Store ↗</a>
+</nav></header>
+<main>
+<div class="hero"><div class="wrap converter">
+<div>
+<p class="kicker"><span></span>免费 · 文件留在本机</p>
+<h1>EPS 在线转换器</h1>
+<p>选好格式后，拖入 EPS 文件即可预览并导出。首次打开需要联网加载渲染组件。</p>
+<div class="formats-out"><a href="../app/#format=png&amp;dpi=300"><b>EPS → PNG</b><span>幻灯片与文档<small>300 DPI · 保留清晰线条</small></span><span aria-hidden="true">→</span></a>
+<a href="../app/#format=pdf"><b>EPS → PDF</b><span>论文与打印<small>尽量保留文字和矢量路径</small></span><span aria-hidden="true">→</span></a>
+<a href="../app/#format=svg"><b>EPS → SVG</b><span>网页与排版<small>可缩放，文字可能转为路径</small></span><span aria-hidden="true">→</span></a>
+<a href="../app/#format=tiff&amp;dpi=600&amp;width=85"><b>EPS → TIFF</b><span>期刊单栏图<small>85 mm · 600 DPI · 2008 像素宽</small></span><span aria-hidden="true">→</span></a>
+<a href="../app/#format=jpg&amp;dpi=150"><b>EPS → JPG</b><span>快速分享<small>150 DPI · 有损压缩</small></span><span aria-hidden="true">→</span></a>
+</div>
+</div>
+<figure class="example">
+<div class="compare-bar"><strong>同一张 EPS 的两种导出效果</strong>
+<div hidden id="modes"><button aria-pressed="true" data-type="png">PNG</button><button aria-pressed="false" data-type="svg">SVG</button></div></div>
+<div class="plot"><img id="plot" src="../assets/response.png" width="1004" height="659" alt="低通滤波器频率响应曲线，虚线标出截止频率"></div>
+<figcaption><span id="kind" aria-live="polite">PNG · 85 mm · 300 DPI · 1004 × 659 px</span>
+<button id="zoom" aria-pressed="false" hidden>4×</button></figcaption>
+<div class="downloads">下载样例
+<a href="../app/sample.eps" download>EPS</a>
+<a href="../assets/response.png" download>PNG</a>
+<a href="../assets/response.pdf" download>PDF</a>
+<a href="../assets/response.svg" download>SVG</a></div>
+</figure>
+</div></div>
+<section class="guide wrap">
+<h2>插入 Word 后曲线发虚怎么办？</h2>
+<p>点样图的 4×，再切换 PNG 和 SVG，比较绿线与橙色虚线相交的位置。PNG 放大后受像素数量限制。如果排版软件支持 SVG，可先试 SVG。需要 PNG 时，按最终插图宽度导出，避免把小图拉大。</p>
+<h2>投稿时，85 mm 宽应该导出多少像素？</h2>
+<p>按宽度 ÷ 25.4 × DPI 计算，300 DPI 约为 1004 像素，600 DPI 约为 2008 像素。上面的 TIFF 预设采用 85 mm 和 600 DPI，你可以在导出前按期刊要求修改。</p>
+<p><a href="../pdf-to-tiff/#calculator">计算其他栏宽和分辨率 →</a></p>
+<h2>转换后，公式和文字能完整保留吗？</h2>
+<p>源文件没有嵌入字体时，预览可能使用替代字体。导出前请放大检查希腊字母、负号和上下标。PDF 和 SVG 可以保留部分矢量内容，原图中已有的位图仍受原始分辨率限制。</p>
+<p><a href="../eps/">EPS 文件怎么打开？</a> · <a href="https://apps.microsoft.com/detail/9NL3NT25GMFN">从微软商店获取 Windows 版</a></p>
+</section></main>
+<footer><div class="wrap"><strong>EPS Figure Studio</strong><a href="https://github.com/AidenGlow/EPS-Figure-Studio">GitHub ↗</a><a href="https://github.com/AidenGlow/EPS-Figure-Studio/issues">反馈问题</a><a href="https://github.com/AidenGlow/EPS-Figure-Studio/blob/main/LICENSING.md">软件与示例授权</a></div></footer>
+</body>
+</html>

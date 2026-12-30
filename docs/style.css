@@ -169,3 +169,31 @@ nav .brand{white-space:nowrap}
   nav .brand{flex-basis:100%;font-size:17px}
   nav .git{margin-left:auto}
 }
+
+/* EPS conversion examples */
+.store-entry{margin-top:16px;font-size:14px}
+.converter{display:grid;grid-template-columns: 40% 54%;gap:6%;align-items:center;padding-block:clamp(36px,5vw,72px)}
+.intro h1,.converter h1{text-wrap:balance}
+.converter h1{margin:12px 0 16px;font-size:clamp(30px,3.1vw,44px)}
+.formats-out{margin-top:22px;border-top:1px solid #ccdaee}
+.formats-out a{display:grid;grid-template-columns:7em 1fr auto;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid #ccdaee}
+.formats-out a:hover{background:#fff;text-decoration:none}
+.formats-out a span:first-of-type{font-weight:600;color:var(--ink);font-size:15px}
+.formats-out small{display:block;color:var(--muted);font-weight:400}
+.example{padding:clamp(12px,2vw,24px);background:#fff;border-radius:14px;border:1px solid #c5d6f2}
+.compare-bar,.downloads{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;font-size:14px}
+.compare-bar{justify-content:space-between}
+.example button{border:1px solid var(--line);min-height:36px;padding-inline:12px}
+.example button[aria-pressed=true]{background:#e7f2ff;border-color:#91bfff}
+.example figcaption{gap:10px;line-height:1.5;color:var(--muted);margin-top:8px}
+.plot{position:relative;overflow:hidden;margin-top:15px;aspect-ratio:1004/659}
+.plot img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.plot .enlarged{width:400%;height:400%;left:-164%;top:-76%}
+.downloads{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+@media(max-width:1000px){
+ .converter{grid-template-columns:100%;gap:28px;max-width:670px}
+}
+@media(max-width:480px){
+ .formats-out a{grid-template-columns:6.6em 1fr auto;gap:6px;font-size:14px}
+ .formats-out a span:first-of-type{font-size:14px}
+}

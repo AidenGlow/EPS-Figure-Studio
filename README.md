@@ -1,16 +1,23 @@
 # EPS Figure Studio · 在线 EPS 阅读器与 Windows 科研图片转换工具
 
-**v1.13.2**　官网和源码仓库已迁至 **EPS-Figure-Studio**。旧版 Windows 应用可以通过原更新入口升级，已安装的离线应用可继续使用。详见[使用说明](使用说明.md)。
+**免费打开 EPS，检查公式和字体，批量转换论文插图。** 支持浏览器和 Windows，图片留在本机。
+
+**Free EPS viewer and converter for Windows and the web.** Inspect equations, compare revisions and export publication figures locally.
 
 **[网页版 · 在线打开 EPS](https://aidenglow.github.io/EPS-Figure-Studio/app/)**　|　**[下载 v1.13.2 · Windows x64 EXE](https://github.com/AidenGlow/EPS-Figure-Studio/releases/latest/download/EPS-Figure-Studio-Windows-x64.exe)**　|　[Microsoft Store](https://apps.microsoft.com/detail/9NL3NT25GMFN)　|　[官网](https://aidenglow.github.io/EPS-Figure-Studio/)　|　[EPS 打开与转换教程](https://aidenglow.github.io/EPS-Figure-Studio/eps/)　|　[源码 ZIP](https://github.com/AidenGlow/EPS-Figure-Studio/archive/refs/tags/v1.13.2.zip)
 
 [English guide](https://aidenglow.github.io/EPS-Figure-Studio/en/) · [Open EPS online](https://aidenglow.github.io/EPS-Figure-Studio/app/#lang=en) · [PDF to TIFF & DPI calculator](https://aidenglow.github.io/EPS-Figure-Studio/en/#calculator)
 
-Open EPS, PDF, SVG and TIFF files locally in your browser. Compare figures and convert EPS to PNG, PDF or SVG without uploading files. The web app works offline after the first download.
+**[放大对比 PNG 与 SVG](https://aidenglow.github.io/EPS-Figure-Studio/eps-converter/)** · **[Compare real EPS exports](https://aidenglow.github.io/EPS-Figure-Studio/en/eps-converter/)** · [Sample EPS](docs/app/sample.eps) · [PNG](docs/assets/response.png) · [PDF](docs/assets/response.pdf) · [SVG](docs/assets/response.svg)
+
+[![EPS Figure Studio — Open EPS, check fonts and annotate figures on Windows](docs/assets/eps-viewer.png)](https://aidenglow.github.io/EPS-Figure-Studio/app/)
 
 **常用工具**　[EPS 转 PNG](https://aidenglow.github.io/EPS-Figure-Studio/app/#format=png) · [EPS 转 PDF](https://aidenglow.github.io/EPS-Figure-Studio/app/#format=pdf) · [PDF 转 TIFF 和投稿尺寸计算器](https://aidenglow.github.io/EPS-Figure-Studio/pdf-to-tiff/)
 
 [网页版](https://aidenglow.github.io/EPS-Figure-Studio/app/) 支持 PWA 离线运行、科研图片投稿检查、多图拼版、PDF 拆分、矢量转换和批量处理，文件不会上传。首次访问请等待离线资源就绪。[网页说明与限制](docs/app/README.md) · [离线回归测试](源码/test-offline.cjs)。
+
+**v1.13.2**　旧版 Windows 应用可通过原更新入口升级。已有离线应用可继续使用，后续版本请从新网址安装。详见[使用说明](使用说明.md)。
+
 ## 开源许可与对应源码
 
 © 2026 AidenGlow。桌面版和网页工作台的自有软件、构建脚本、应用图标和随附示例按 [GNU AGPL 第 3 版](LICENSE)（AGPL-3.0-only）提供，可依条款修改和再分发，不提供担保。授权涵盖此前已发布版本的自有材料。其他官网页面、第三方组件和用户科研图片不在此授权范围内。
@@ -40,8 +47,6 @@ EPS Figure Studio 是一款支持中英文主界面的 Windows 桌面应用，�
 **支持打开和双向转换**　EPS / EPSF / EPSI · PDF · SVG · PNG · JPEG / JPG · TIFF / TIF · BMP · GIF · WebP · EMF · WMF
 
 **EPS 字体核对**　打开图片体检查看渲染时报告的字体替换。若数学符号或字形不符，在设置的「EPS 补充字体」中选择与原稿匹配、允许嵌入的可信 TTF 文件。一次最多 12 个，共 16 MiB。按字体内部名称匹配，再次选择会替换之前的选择。关闭程序或刷新网页后清空。嵌入位图、已转曲的公式和自定义编码可能需要在原绘图软件中修正。
-
-![EPS Figure Studio 显示 EPS 频率响应图、左侧缩略图和右侧图片体检](docs/assets/eps-viewer.png)
 
 ## 下载与使用
 
